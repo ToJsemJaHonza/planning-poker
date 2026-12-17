@@ -187,6 +187,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
 
     let disposed = false;
     let socketConnected = false;
+    let publishingPresence = false;
     let endTimer;
     const endSession = (endsAt = Date.now()) => {
       try { sessionStorage.setItem(`poker-replaced:${roomCode}`, '1'); } catch { /* optional storage */ }
@@ -275,6 +276,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         if (!isCurrent() || restored === false) return;
         await onDisconnect(playerRef).update({ disconnected: true });
         if (!isCurrent()) return;
+        publishingPresence = true;
         const { committed } = await runTransaction(playerRef, current => {
           if (!isCurrent() || !current || current.replacedBy) return;
           return { ...current, disconnected: false };
@@ -355,6 +357,13 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
       clearTimeout(endTimer);
       connectionGeneration++;
       unsubscribesRef.current.forEach(unsub => unsub());
+      // Back navigation unmounts Room but leaves the Firebase socket open.
+      // Keep the seat and vote for Forward, without recreating a deleted
+      // room or writing to a connection that has since been replaced.
+      if (publishingPresence && socketConnected && !revokedRef.current) {
+        safeWrite(runTransaction(playerRef, current =>
+          current && !current.replacedBy ? { ...current, disconnected: true } : undefined));
+      }
     };
     // `role` and `initialTasks` are intentionally read from closure on the
     // first-mount path only. Adding them to deps would retrigger setupPlayer

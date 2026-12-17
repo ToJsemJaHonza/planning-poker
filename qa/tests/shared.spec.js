@@ -115,3 +115,18 @@ test('refresh keeps one avatar per player without replaying a fresh entrance', a
   const id = await alice.getByTestId('player-Alice').getAttribute('data-player-id');
   await expect(alice.locator(`[data-character-id="player-${id}"]`)).toHaveAttribute('data-motion', 'idle', { timeout: 1000 });
 });
+
+test('browser back leaves the room and forward restores the same vote', async ({ context }) => {
+  const [host, alice, bob] = await desktop(context);
+  await button(alice, '5').click();
+  const peers = [host, bob];
+  const count = text => onAll(peers, page => expect(page.locator('[data-phase-label]')).toHaveText(text, { timeout: 2500 }));
+  await count('Voting (1/2)');
+  await alice.goBack();
+  await expect(button(alice, 'Create Room')).toBeVisible();
+  await count('Voting (0/1)');
+  await alice.goForward();
+  await expect(button(alice, '5')).toHaveAttribute('aria-pressed', 'true');
+  await count('Voting (1/2)');
+  await onAll(peers, page => expect(page.locator('[data-character-sprite="player"]')).toHaveCount(2));
+});

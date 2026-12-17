@@ -146,3 +146,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   record, skips re-entry and removes its outgoing sprite, except when BONK
   owns it. Three windows verified one sprite per player, retained vote and
   no duplicate entrance. The four-window takeover still passed in all engines.
+
+- **Back and Forward** — Browser Back leaves the socket open in the lobby.
+  Mark only this connection offline on Room unmount, omitting it from peer
+  counts. Forward restores the same seat and vote. Manager and other player
+  both verified 1/2 → 0/1 → 1/2 in all three engines.
