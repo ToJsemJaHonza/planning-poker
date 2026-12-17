@@ -118,3 +118,19 @@ against an isolated worktree without reusing another branch's local server.
   Other clients render the same saved operation without a second network write.
   A maximum of three canvas bursts and 1200 grains per removed row bounds cost;
   reduced motion uses a 180ms fade. Expired events never replay on later joins.
+
+## Multi-window regression checks
+
+Run `npm run test:browser -- qa/tests/shared.spec.js`. Each scenario runs
+concurrent Playwright pages on one origin using `?app&shared`. Web Locks
+serialize the local test database. Only the name and device preferences are
+namespaced per profile. Reusing the profile exercises duplicate tabs. These
+checks cover UI and shared state, without real network latency or automatic
+server disconnects. The ordinary single-page fixture stays isolated.
+
+Review each fix by reproducing the failure first, checking the same scenario
+afterward and exercising the adjacent interaction. Keep the existing pixel art.
+
+- **Lobby** — At 320 px the intrinsic code field clipped both action buttons.
+  Both must fit fully after font load. Two windows can create and join one
+  room. Passed Chromium, Firefox and WebKit.

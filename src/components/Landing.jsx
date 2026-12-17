@@ -227,7 +227,8 @@ const styles = {
     background: '#f5f0e4',
     border: '3px solid #d4a853',
     boxShadow: '4px 4px 0 #b8922e',
-    minWidth: '280px',
+    minWidth: 'min(280px, 100% - 1rem)',
+    maxWidth: 'calc(100% - 1rem)',
   },
   createBtn: {
     padding: '0.6rem 1.5rem',
@@ -250,6 +251,7 @@ const styles = {
   },
   input: {
     flex: 1,
+    minWidth: 0,
     padding: '0.5rem',
     fontSize: '0.7rem',
     border: '3px solid #d4a853',

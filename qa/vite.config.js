@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   base: '/planning-poker/',
   resolve: {
-    alias: [{ find: /^\.\.\/firebase$/, replacement: fileURLToPath(new URL('../src/test/firebase-mock.js', import.meta.url)) }],
+    alias: [{ find: /^\.\.\/firebase(?:\.js)?$/, replacement: fileURLToPath(new URL('./session-firebase.js', import.meta.url)) }],
   },
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
 });

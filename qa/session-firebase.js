@@ -2,13 +2,15 @@
 // one localStorage fixture; it never connects to the production database.
 import * as memory from '../src/test/firebase-mock';
 const key = 'poker-session-qa-database';
+const shared = location.pathname.endsWith('/session-eviction.html') || new URLSearchParams(location.search).has('shared');
 const hydrate = () => {
+  if (!shared) return;
   const saved = localStorage.getItem(key);
   if (saved && saved !== JSON.stringify(memory.__mock.getStore())) memory.__mock.setStore(JSON.parse(saved));
 };
 hydrate();
 window.addEventListener('storage', e => { if (e.key === key) hydrate(); });
-const write = fn => navigator.locks.request(key, async () => {
+const write = fn => !shared ? fn() : navigator.locks.request(key, async () => {
   hydrate();
   const result = await fn();
   localStorage.setItem(key, JSON.stringify(memory.__mock.getStore()));
