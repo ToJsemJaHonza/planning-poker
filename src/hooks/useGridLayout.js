@@ -3,7 +3,9 @@ import { SPRITE_H } from '../engine/characterLayout';
 import { subscribe } from '../engine/MotionRuntime';
 
 // Fonts, task titles, wrapping and scrolling affect the real placeholders.
-export function useGridLayout(stage, gridRef) {
+export function useGridLayout(stage, gridRef, players, phase, splitMode, outgoingId, isLeader) {
+  // Measure synchronously before the director places a changed roster.
+  // Animation-only commits must keep the same observer and slot cache.
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!stage || !grid) return;
@@ -54,5 +56,5 @@ export function useGridLayout(stage, gridRef) {
       window.removeEventListener('scroll', measure);
       document.fonts?.removeEventListener?.('loadingdone', measure);
     };
-  });
+  }, [stage, gridRef, players, phase, splitMode, outgoingId, isLeader]);
 }

@@ -134,3 +134,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
 - **Lobby** — At 320 px the intrinsic code field clipped both action buttons.
   Both must fit fully after font load. Two windows can create and join one
   room. Passed Chromium, Firefox and WebKit.
+
+- **Grid cost** — Four desktop windows (manager, observer, old and new Alice)
+  measured the stationary roster 120 times each in 1.2 s during BONK in
+  Chromium. Keep layout observers mounted through animation-only renders.
+  All three engines passed the limit of fewer than 8 reads per window while
+  the PM moved, the old window retired and the replacement kept its vote.

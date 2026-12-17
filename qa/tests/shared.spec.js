@@ -3,10 +3,9 @@ import { test, expect } from '@playwright/test';
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const onAll = (pages, run) => Promise.all(pages.map(run));
 
-async function lobby(context, name, { width = 1280, query = '', profile = name } = {}) {
+async function profileWindow(context, profile) {
   const page = await context.newPage();
   page.on('pageerror', error => { throw error; });
-  await page.setViewportSize({ width, height: 720 });
   // Web Locks and the fixture database are shared. Namespace just the two
   // profile preferences so different windows represent different devices.
   await page.addInitScript(id => {
@@ -18,6 +17,12 @@ async function lobby(context, name, { width = 1280, query = '', profile = name }
       };
     }
   }, profile);
+  return page;
+}
+
+async function lobby(context, name, { width = 1280, query = '' } = {}) {
+  const page = await profileWindow(context, name);
+  await page.setViewportSize({ width, height: 720 });
   await page.goto('./?app&shared' + query);
   await page.getByPlaceholder('Your name...').fill(name);
   await button(page, 'Enter').click();
@@ -50,4 +55,47 @@ test('mobile lobby fits and both windows enter the same room', async ({ context 
   const [host, alice] = pages;
   await join(alice, await create(host));
   await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/1)'));
+});
+
+async function desktop(context, options) {
+  const pages = await onAll(['Host', 'Alice', 'Bob'], name => lobby(context, name, options));
+  const code = await create(pages[0]);
+  await onAll(pages.slice(1), page => join(page, code));
+  await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)'));
+  return pages;
+}
+
+test('takeover does not remeasure a stationary grid every animation frame', async ({ context }) => {
+  const [host, alice, bob] = await desktop(context);
+  await button(alice, '8').click();
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (1/2)');
+  const next = await profileWindow(context, 'Alice');
+  await next.goto(alice.url());
+  const pages = [host, alice, bob, next];
+  await onAll(pages, page => expect(page.locator('[data-session-eviction]')).toBeVisible());
+  const samples = await onAll(pages, page => page.evaluate(async () => {
+    const grid = document.querySelector('[data-player-grid]');
+    let measures = 0;
+    const query = grid.querySelectorAll.bind(grid);
+    grid.querySelectorAll = selector => {
+      if (selector === '[data-figure-placeholder]') measures++;
+      return query(selector);
+    };
+    const positions = new Set();
+    const start = performance.now();
+    do {
+      await new Promise(requestAnimationFrame);
+      positions.add(document.querySelector('[data-character-id="pm"]').style.transform);
+    } while (performance.now() - start < 1200);
+    delete grid.querySelectorAll;
+    return { measures, positions: positions.size };
+  }));
+  await test.info().attach('takeover-grid', { body: JSON.stringify(samples), contentType: 'application/json' });
+  for (const sample of samples) {
+    expect(sample.positions).toBeGreaterThan(2);
+    expect(sample.measures, JSON.stringify(samples)).toBeLessThan(8);
+  }
+  await expect(alice.locator('[data-session-ended]')).toBeVisible();
+  await expect(button(next, '8')).toHaveAttribute('aria-pressed', 'true');
+  await onAll([host, bob, next], page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (1/2)'));
 });

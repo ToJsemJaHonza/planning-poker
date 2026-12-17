@@ -24,7 +24,7 @@ export default function PlayerList({
   allVoted = false, stage = null, roomCode = null,
 }) {
   const gridRef = useRef(null);
-  useGridLayout(stage, gridRef);
+  useGridLayout(stage, gridRef, players, phase, splitMode, pmRoulette?.outgoingLeaderId, isLeader);
   const {
     activePlayers,
     leavingPlayers,
