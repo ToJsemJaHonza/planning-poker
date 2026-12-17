@@ -648,7 +648,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         if (revokedRef.current || pendingEvictions(meta?.sessionEvictions, now).length) return;
         const current = meta?.syncedEvent;
         // Block if an important event is still actively playing.
-        if (current && IMPORTANT_EVENTS.includes(current.type) && (current.expiresAt || 0) > now) {
+        if (current && (IMPORTANT_EVENTS.includes(current.type) || current.type === 'crownPick') && (current.expiresAt || 0) > now) {
           return; // abort transaction → committed === false
         }
         return { ...meta, syncedEvent: payload };

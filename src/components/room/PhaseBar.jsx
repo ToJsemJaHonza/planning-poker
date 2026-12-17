@@ -9,6 +9,7 @@ export default function PhaseBar({
   onToggleSplit,
   onReveal,
   onNewRound,
+  onPass,
 }) {
   return (
     <div data-phase-bar style={styles.phaseBar}>
@@ -44,6 +45,7 @@ export default function PhaseBar({
           New Round
         </button>
       )}
+      {onPass && <button className="pass-button" onClick={onPass}><span aria-hidden="true">👑 </span>Pass the Crown</button>}
     </div>
   );
 }

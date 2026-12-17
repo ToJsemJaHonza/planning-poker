@@ -27,6 +27,8 @@ import TaskListPanel from './room/TaskListPanel';
 import TaskMagic from './room/TaskMagic';
 import TaskSwitchToast from './room/TaskSwitchToast';
 import PhaseBar from './room/PhaseBar';
+import CrownPass from './room/CrownPass';
+import { useCrownPass } from '../hooks/useCrownPass';
 import StatusBar from './room/StatusBar';
 import LeaderBanner from './room/LeaderBanner';
 import OverlayStage from '../events/OverlayStage';
@@ -131,6 +133,8 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
   // --- Derived state ---
   const isPM = effectiveRole === 'pm';
   const canControl = isLeader && !sessionReplaced;
+  const pass = useCrownPass({ roomCode, playerId, players, syncedEvent, connected, canControl,
+    busy: ceremonyActive || sessionReplaced });
   const me = players[playerId];
   const myVote = me?.vote || null;
   const myVoteFe = me?.voteFe || null;
@@ -368,11 +372,15 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
       )}
       <TaskSwitchToast notice={taskSwitchNotice} />
       <PhaseBar
+        onPass={canControl && connected && !ceremonyActive && pass.candidates.length
+          ? () => pass.act('open') : null}
         phase={phase} splitMode={splitMode}
         votedCount={votedCount} playerCount={playerCount}
         canControl={canControl} allVotedClean={allVotedClean}
         onToggleSplit={toggleSplit} onReveal={handleReveal} onNewRound={handleNewRound}
       />
+      {pass.picking && <CrownPass pass={pass} canControl={canControl} />}
+      {!pass.picking && pass.error && <p className="pass-error" role="alert">{pass.error}</p>}
       {phase === 'revealed' && !showResult && <button className="results-open" onClick={() => setShowResult(true)}>Show results</button>}
 
       <div className={shame.isHoldout && shame.stage >= 4 ? 'screen-shake' : ''}>

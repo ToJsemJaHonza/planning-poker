@@ -221,3 +221,26 @@ test('leader switches tasks with Tab, Enter and Space for everyone', async ({ co
     });
   }
 });
+
+const pass = page => button(page, 'Pass the Crown');
+const nominee = (page, name) => button(page, 'Crown ' + name);
+
+test('crown selection shares requests and charge, and Escape cancels for everyone', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await expect(pass(host)).toBeEnabled({ timeout: 1500 });
+  await expect(pass(alice)).toHaveCount(0);
+  await pass(host).click();
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(2));
+  await expect(nominee(bob, 'Alice')).toHaveCount(0);
+  await nominee(host, 'Alice').hover();
+  await onAll(pages, page => expect(page.locator('[data-charged]')).toHaveAttribute('data-candidate', 'Alice'));
+  await host.screenshot({ path: test.info().outputPath('charging.png') });
+  await host.mouse.move(10, 10);
+  await onAll(pages, page => expect(page.locator('[data-charged]')).toHaveCount(0));
+  await nominee(host, 'Bob').focus();
+  await expect(alice.locator('[data-charged]')).toHaveAttribute('data-candidate', 'Bob');
+  await host.keyboard.press('Escape');
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(0));
+  await expect(pass(host)).toBeEnabled();
+});

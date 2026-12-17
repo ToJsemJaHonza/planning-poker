@@ -172,3 +172,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   Enter and Space use the same action as mouse selection. Links stay
   independent. All three windows saw both switches and cleared votes in
   each browser engine.
+
+- **Pass the Crown, selection** — Only the leader sees the action when
+  eligible voters are present. All windows see the same candidates and
+  highlighted player. Hover or keyboard focus charges a candidate, leaving
+  clears the effect. Escape or Cancel dismisses it. Verified the screenshot
+  and tested three windows across all engines.
