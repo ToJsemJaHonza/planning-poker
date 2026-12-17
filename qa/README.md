@@ -182,6 +182,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
 - **Selection stays on the board** — Keep the real stage sprites, name
   tags and grid. The vote space shows pitches and Tasks yields the floor
   temporarily. No candidate dialog. The shared target and chargeAt timestamp
-  drive four levels spaced 1.1 s apart. Only the target gets edge energy and
+  drive four levels spaced 1.1 s apart. Only the target gets a screen
   shake. Reduced motion keeps static cues. Tested all engines with three
   windows, including immediate exit, focus and cancellation.
+
+- **Visual decision** — Keep the edges of the screen empty. Charging belongs
+  on the sprite. Do not bring back side flames or full-screen overlays.

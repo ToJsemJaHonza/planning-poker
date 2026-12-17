@@ -327,7 +327,6 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
     <TaskMagic taskList={taskList}>
     <div data-room data-picking={pass.picking || undefined} data-power-level={pass.level}
       data-chosen={pass.target === playerId || undefined} style={{ ...styles.container, paddingBottom }}>
-      {pass.target === playerId && <div aria-hidden="true" data-power-edges><i/><i/></div>}
       {!connected && (
         <div role="status" style={styles.reconnectBanner} data-reconnect-banner>
           {connectionError || 'Reconnecting to Firebase…'}
