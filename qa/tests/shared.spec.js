@@ -198,3 +198,26 @@ test('reduced motion in one window lets the other window finish the full electio
   await expect(stage(bob)).toHaveCount(0);
   await onAll([alice, bob], page => expect(page.locator('[data-cm-crown]')).toHaveCount(1));
 });
+
+test('leader switches tasks with Tab, Enter and Space for everyone', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice] = pages;
+  await button(host, '+ Add tasks').click();
+  await host.locator('[data-task-title-input]').fill('Alpha');
+  await button(host, '+ Add row').click();
+  await host.locator('[data-task-title-input]').last().fill('Beta');
+  await button(host, 'Save').click();
+  await onAll(pages, page => expect(page.locator('[data-task-chip]')).toHaveCount(2));
+  for (const [name, key] of [['Beta', 'Enter'], ['Alpha', 'Space']]) {
+    await button(alice, '8').click();
+    await expect(host.locator('[data-phase-label]')).toHaveText('Voting (1/2)');
+    await host.locator('[data-task-panel-toggle]').focus();
+    await host.keyboard.press('Tab');
+    await expect(button(host, 'Select ' + name)).toBeFocused({ timeout: 1500 });
+    await host.keyboard.press(key);
+    await onAll(pages, async page => {
+      await expect(page.locator('[data-task-chip-active="true"]')).toContainText(name);
+      await expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)');
+    });
+  }
+});

@@ -159,7 +159,14 @@ export default function TaskListPanel({
                         <span style={styles.marker}>
                           {isActive ? '▶' : isDone ? '✓' : '○'}
                         </span>
-                        <span style={styles.title}>{item.title}</span>
+                        {clickable ? (
+                          <button
+                            type="button"
+                            aria-label={`Select ${item.title}`}
+                            style={{ ...styles.title, font: 'inherit', color: 'inherit', textAlign: 'left',
+                              background: 'none', border: 0, cursor: 'pointer' }}
+                          >{item.title}</button>
+                        ) : <span style={styles.title}>{item.title}</span>}
                         {item.score != null && (
                           <span style={styles.score}>{item.score}</span>
                         )}

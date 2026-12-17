@@ -167,3 +167,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   ceremony at 1.5 s. Only that viewer should settle early. Promotion and cleanup
   follow room timing. A second window must reach spinning and crownDelivery.
   Both windows finished with a single crown in all three engines.
+
+- **Keyboard task selection** — Tab reaches pending task titles only.
+  Enter and Space use the same action as mouse selection. Links stay
+  independent. All three windows saw both switches and cleared votes in
+  each browser engine.
