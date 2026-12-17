@@ -373,3 +373,35 @@ test('late windows catch up with the live sheep instead of restarting it', async
   expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(125);
   await onAll([host, honza, late], page => expect(page.locator('[data-sheep-scene]')).toHaveCount(0));
 });
+
+// Start at a known cinematic beat through the local QA adapter, without
+// changing the browser clock, so the real join path runs after the exit.
+async function scene(host, type, age, name, ttl = 14000) {
+  const playerId = await host.getByTestId('player-' + name).getAttribute('data-player-id');
+  await host.evaluate(async ({ type, age, ttl, name, playerId }) => {
+    const { db, ref, set } = await import('./session-firebase.js');
+    const code = new URL(location.href).searchParams.get('room');
+    const startedAt = Date.now() - age;
+    await set(ref(db, 'rooms/' + code + '/meta/syncedEvent'), {
+      type, playerId, playerName: name, startedAt, expiresAt: startedAt + ttl, fromSide: 'top',
+    });
+  }, { type, age, ttl, name, playerId });
+  return playerId;
+}
+
+for (const [type, age] of [['train', 8100], ['dbbPipeline', 6400]]) {
+  test('late ' + type + ' viewers see one moving passenger after the door opens', async ({ context }) => {
+    const [host, alice, late] = await onAll(['Host', 'Alice', 'Bob'], name => lobby(context, name));
+    const code = await create(host);
+    await join(alice, code);
+    const id = await scene(host, type, age, 'Alice');
+    await join(late, code);
+    await onAll([host, alice, late], async page => {
+      const sprite = page.locator(`[data-character-id="player-${id}"]`);
+      await expect(sprite).toBeVisible({ timeout: 1800 });
+      await expect(sprite).toHaveAttribute('data-motion', 'walking');
+      await expect(page.getByTestId('player-Alice')).toBeVisible({ timeout: 10500 });
+      await expect(sprite).toHaveCount(1);
+    });
+  });
+}

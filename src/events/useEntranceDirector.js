@@ -94,7 +94,8 @@ export function useEntranceDirector({ stage, players, markArrived }) {
         markArrivedRef.current?.(playerId);
         return;
       }
-      const progress = easeInOutCubic(Math.min(1, elapsed / computedDuration));
+      const fraction = Math.min(1, elapsed / computedDuration);
+      const progress = easeInOutCubic(fraction);
       char.teleport({ x: door.x + dx * progress, y: door.y + dy * progress });
       char.hidden = false;
       char.entranceWalking = true;
@@ -103,6 +104,10 @@ export function useEntranceDirector({ stage, players, markArrived }) {
         x: target.x,
         y: target.y,
         duration: Math.max(0, computedDuration - elapsed),
+        // Continue the original curve instead of easing in from rest a
+        // second time on clients that observed the handoff late.
+        easing: t => progress >= 1 ? 1 :
+          (easeInOutCubic(fraction + t * (1 - fraction)) - progress) / (1 - progress),
         pose,
         onDone: () => {
           char.entranceWalking = false;

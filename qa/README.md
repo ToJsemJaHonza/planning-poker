@@ -210,3 +210,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   now use that timestamp, with timestamp as a legacy fallback. A third
   window joining during Honza’s OKTA sheep used to lag by 691 px. All
   engines passed the 125 px tolerance across three windows.
+
+- **Train and pipe handoff** — Joining after the door beat used to leave
+  the passenger hidden. The stage must already own the sprite at the first
+  timeline tick. Continue the remaining easing curve from elapsed time.
+  Both late-entry scenes passed in three windows in all three engines.

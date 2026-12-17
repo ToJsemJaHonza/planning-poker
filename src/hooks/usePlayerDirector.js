@@ -185,7 +185,9 @@ export function usePlayerDirector({
   // ── Structural lifecycle: create / remove / reshuffle on id-set change ──
   const knownIdsRef = useRef(new Set());
 
-  useEffect(() => {
+  // A late client's first cinematic tick can already be past the door.
+  // Create the sprite before child passive effects hand it to the director.
+  useLayoutEffect(() => {
     if (!stage) return;
     const currentSet = new Set(liveIds);
     const gridCount = sortedPlayers.length;
