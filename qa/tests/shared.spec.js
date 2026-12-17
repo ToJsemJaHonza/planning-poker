@@ -189,18 +189,28 @@ test('split splash follows quick mode changes in all windows and votes reset tog
   await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)'));
 });
 
-test('reduced motion in one window lets the other window finish the full election', async ({ context }) => {
+test('reduced motion and Escape are local while the other window finishes the full election', async ({ context }) => {
   const [host, alice, bob] = await desktop(context);
+  const cara = await lobby(context, 'Cara');
+  await join(cara, new URL(host.url()).searchParams.get('room'));
+  const viewers = [alice, bob, cara];
+  await onAll(viewers, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/3)'));
   await alice.emulateMedia({ reducedMotion: 'reduce' });
   await host.goBack();
   const stage = page => page.locator('[data-cm-stage]');
-  await onAll([alice, bob], page => expect(stage(page)).toBeVisible({ timeout: 13000 }));
+  await onAll(viewers, page => expect(stage(page)).toBeVisible({ timeout: 13000 }));
   await expect(stage(alice)).toHaveCount(0, { timeout: 3500 });
   await expect(alice.locator('[data-cm-crown]')).toHaveCount(1);
   await expect(stage(bob)).toHaveAttribute('data-cm-phase', 'spinning', { timeout: 6200 });
+  await cara.keyboard.press('Escape');
+  await expect(stage(cara)).toHaveCount(0, { timeout: 1500 });
+  await expect(cara.locator('[data-cm-crown]')).toHaveCount(1);
+  await onAll(viewers, page => expect(button(page, 'Reveal Cards')).toHaveCount(0));
+  await expect(stage(bob)).toBeVisible();
   await expect(stage(bob)).toHaveAttribute('data-cm-phase', 'crownDelivery', { timeout: 13500 });
   await expect(stage(bob)).toHaveCount(0);
-  await onAll([alice, bob], page => expect(page.locator('[data-cm-crown]')).toHaveCount(1));
+  await onAll(viewers, page => expect(page.locator('[data-cm-crown]')).toHaveCount(1));
+  expect((await onAll(viewers, page => button(page, 'Reveal Cards').count())).sort()).toEqual([0, 0, 1]);
 });
 
 test('leader switches tasks with Tab, Enter and Space for everyone', async ({ context }) => {

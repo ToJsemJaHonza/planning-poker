@@ -43,7 +43,7 @@ export function useCrownOwnership({
     // crownCeremonyState (e.g. spinning), the crown is 'none' — the
     // ceremony is active but the crown hasn't been introduced yet.
     const smPhase = slotMachinePhaseState?.phase;
-    // A reduced-motion viewer settles before shared leadership changes.
+    // Reduced motion and Escape settle locally before leadership changes.
     if (smPhase === 'done' && pmRoulette?.winnerId) {
       return { location: 'player-head', playerId: pmRoulette.winnerId, progress: 1, glowing: false };
     }

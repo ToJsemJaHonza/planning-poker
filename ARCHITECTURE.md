@@ -161,7 +161,7 @@ Shared constants:
 
 - `claimSession` assigns leadership to the first seat in a room transaction. A manager can also claim a leaderless room. A replacement connection inherits the previous seat.
 - After a disconnect, the earliest connected candidate waits ten seconds for the leader to return. Votes and quotes must leave that deadline alone. The candidate rechecks the roster, waits out blocking scenes and writes an automatic election to `meta/pmRoulette`. During crown delivery, `resolvePmRoulettePromotion` updates the leader flags together.
-- Reduced motion shortens local visuals only. Shared promotion and cleanup follow the room clock.
+- Reduced motion and Escape shorten local visuals only. Escape is available after two seconds of an automatic election. Shared promotion and cleanup follow the room clock even if every viewer skips.
 
 #### Pass the Crown
 

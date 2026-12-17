@@ -169,7 +169,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
 - **Mixed motion preferences** — Reduced motion used to terminate the shared
   ceremony at 1.5 s. Only that viewer should settle early. Promotion and cleanup
   follow room timing. A second window must reach spinning and crownDelivery.
-  Both windows finished with a single crown in all three engines.
+  Add a third viewer and press Escape during spinning. Only that viewer
+  should skip to the crown. No early controls, one leader after delivery.
+  All three viewers finished with one crown each in every browser engine.
 
 - **Keyboard task selection** — Tab reaches pending task titles only.
   Enter and Space use the same action as mouse selection. Links stay
