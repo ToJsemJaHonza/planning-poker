@@ -358,3 +358,18 @@ test('transfer aborts when the selected player leaves before delivery', async ({
   await expect(pass(bob)).toHaveCount(0);
   await expect(host.locator('[data-phase-label]')).toHaveText('Voting (0/1)');
 });
+
+test('late windows catch up with the live sheep instead of restarting it', async ({ context }) => {
+  const [host, honza, late] = await onAll(['Host', 'Honza', 'Alice'], name => lobby(context, name));
+  const code = await create(host);
+  await join(honza, code);
+  for (const key of 'okta') await honza.keyboard.down(key);
+  for (const key of 'okta') await honza.keyboard.up(key);
+  const x = page => page.locator('[data-pixel-runner]').evaluate(el => el.getBoundingClientRect().x);
+  await expect.poll(() => x(host)).toBeGreaterThan(300);
+  await join(late, code);
+  await expect(late.locator('[data-sheep-scene]')).toBeVisible();
+  const positions = await onAll([host, honza, late], x);
+  expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(125);
+  await onAll([host, honza, late], page => expect(page.locator('[data-sheep-scene]')).toHaveCount(0));
+});

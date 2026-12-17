@@ -205,3 +205,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   count through scoring and the next round starts without the new PM.
   Three-engine checks covered chained transfers, a departing recipient,
   refresh, result persistence and scoring.
+
+- **Late joins** — Firebase events use startedAt. Both renderer registries
+  now use that timestamp, with timestamp as a legacy fallback. A third
+  window joining during Honza’s OKTA sheep used to lag by 691 px. All
+  engines passed the 125 px tolerance across three windows.

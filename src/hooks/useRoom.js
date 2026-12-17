@@ -319,7 +319,8 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         setTaskSwitchNotice(data.taskSwitchNotice || null);
         setSplitMode(data.splitMode || false);
         setPmQuote(data.pmQuote || '');
-        setSyncedEvent(data.syncedEvent || null);
+        const event = data.syncedEvent;
+        setSyncedEvent(event && !(event.expiresAt <= Date.now()) ? event : null);
         setSessionEvictions(data.sessionEvictions || null);
         setLeaderChangedAt(data.leaderChangedAt || 0);
         setCreatedAt(typeof data.createdAt === 'number' ? data.createdAt : Date.now());

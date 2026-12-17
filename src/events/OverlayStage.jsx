@@ -23,7 +23,8 @@ export default function OverlayStage({ syncedEvent }) {
       {overlays.map(({ event, payload }) => {
         const Component = event.Component;
         if (!Component) return null;
-        return <Component key={`${event.type}:${payload.timestamp ?? ''}`} {...payload} />;
+        const timestamp = payload.startedAt ?? payload.timestamp;
+        return <Component key={`${event.type}:${timestamp ?? ''}`} {...payload} timestamp={timestamp} />;
       })}
     </>
   );

@@ -17,10 +17,12 @@ export default function EntranceStage({ activeEntrance, onPlayerExit, entranceDi
   const { event, payload } = activeEntrance;
   const Component = event.Component;
   if (!Component) return null;
+  const timestamp = payload.startedAt ?? payload.timestamp;
   return (
     <Component
-      key={`${event.type}:${payload.timestamp ?? ''}:${payload.playerId ?? ''}`}
+      key={`${event.type}:${timestamp ?? ''}:${payload.playerId ?? ''}`}
       {...payload}
+      timestamp={timestamp}
       onPlayerExit={onPlayerExit}
       entranceDirector={entranceDirector}
     />
