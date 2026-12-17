@@ -157,3 +157,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   player waits 10 seconds, rechecks presence, and defers until any blocking
   scene finishes. In all three engines the two remaining windows saw the
   same winner, one crown each, one controller overall and the last vote.
+
+- **Split voting** — Switching off immediately must cancel SPECIAL ROUND
+  across all windows, without clearing another cinematic. Switching back
+  on starts one fresh intro. All engines passed the three-window test
+  including concurrent FE/BE votes, numeric medians, an abstention and reset.

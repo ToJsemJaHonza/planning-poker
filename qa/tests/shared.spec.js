@@ -156,3 +156,31 @@ test('leader departure starts a single election even while players vote', async 
   const controls = await onAll(remaining, page => button(page, 'Reveal Cards').count());
   expect(controls.sort()).toEqual([0, 1]);
 });
+
+test('split splash follows quick mode changes in all windows and votes reset together', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  const splash = page => page.locator('[data-special-round]');
+  await button(host, '✂ Split').click();
+  await onAll(pages, page => expect(splash(page)).toBeVisible());
+  await button(host, '✂ FE/BE').click();
+  await onAll(pages, page => expect(splash(page)).toHaveCount(0, { timeout: 500 }));
+  await button(host, '✂ Split').click();
+  await onAll(pages, page => expect(splash(page)).toBeVisible());
+  await onAll(pages, page => expect(splash(page)).toHaveCount(0));
+  const splitVote = async (page, fe, be) => {
+    const rows = page.locator('[data-split-row]');
+    await button(rows.first(), fe).click();
+    await button(rows.last(), be).click();
+  };
+  await Promise.all([splitVote(alice, '5', '13'), splitVote(bob, '8', '?')]);
+  await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (2/2) FE/BE'));
+  await button(host, 'Reveal Cards').click();
+  await onAll(pages, async page => {
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('strong')).toHaveText(['8', '13']);
+    await expect(dialog).toContainText('? Bob');
+  });
+  await button(host.getByRole('dialog'), 'New Round').click();
+  await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)'));
+});

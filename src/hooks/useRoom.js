@@ -604,6 +604,13 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     safeWrite(set(ref(db, `rooms/${roomCode}/meta/pmQuote`), q));
   }, [roomCode]);
 
+  const scheduleEventCleanup = useCallback(payload => {
+    setTimeout(() => {
+      safeWrite(runTransaction(ref(db, `rooms/${roomCode}/meta/syncedEvent`), current =>
+        current?.startedAt === payload.startedAt && current.type === payload.type ? null : undefined));
+    }, Math.max(0, payload.expiresAt - Date.now()));
+  }, [roomCode]);
+
   // Fire a synced event visible to all players.
   // Important events (train, chicken, dbbPipeline) are mutually exclusive:
   // once one is active, NOTHING else can fire over it — not even another
@@ -648,19 +655,9 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
       }
     );
     if (!committed) return false;
-    // Best-effort cleanup after the event's duration elapses. Any client can
-    // run this — we only null the slot if it's still OUR event (matched by
-    // `startedAt`), so a later event can't be accidentally wiped.
-    setTimeout(() => {
-      get(ref(db, `rooms/${roomCode}/meta/syncedEvent`)).then(snap => {
-        const current = snap.val();
-        if (current && current.startedAt === payload.startedAt) {
-          set(ref(db, `rooms/${roomCode}/meta/syncedEvent`), null);
-        }
-      });
-    }, durationMs);
+    scheduleEventCleanup(payload);
     return true;
-  }, [roomCode]);
+  }, [roomCode, scheduleEventCleanup]);
 
   // === PM Crowning Machine helpers =======================================
 
@@ -934,12 +931,25 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   // SPECIAL ROUND splash via syncedEvent so every client sees it.
   const toggleSplit = useCallback(() => {
     if (!roomCode || !isLeader || revokedRef.current) return;
-    const newSplit = !splitMode;
-    safeWrite(set(ref(db, `rooms/${roomCode}/meta/splitMode`), newSplit));
-    if (newSplit) {
-      fireSyncedEvent({ type: 'specialRound' }, 2500);
-    }
-  }, [roomCode, isLeader, splitMode, fireSyncedEvent]);
+    // Publish the mode and its intro together. A fast second click can
+    // cancel this splash, but must never cancel an unrelated cinematic.
+    const now = Date.now();
+    const intro = { type: 'specialRound', startedAt: now, expiresAt: now + 2500 };
+    return safeWrite(runTransaction(ref(db, `rooms/${roomCode}/meta`), meta => {
+      if (!meta || revokedRef.current || meta.phase === 'revealed') return;
+      const current = meta.syncedEvent;
+      const next = { ...meta, splitMode: !meta.splitMode };
+      if (!next.splitMode && current?.type === 'specialRound') delete next.syncedEvent;
+      if (next.splitMode && !(meta.pmRoulette?.expiresAt > now)
+        && !pendingEvictions(meta.sessionEvictions, now).length
+        && !(IMPORTANT_EVENTS.includes(current?.type) && current.expiresAt > now)) {
+        next.syncedEvent = intro;
+      }
+      return next;
+    }).then(({ committed, snapshot }) => {
+      if (committed && snapshot.val()?.syncedEvent?.startedAt === now) scheduleEventCleanup(intro);
+    }));
+  }, [roomCode, isLeader, scheduleEventCleanup]);
 
   return {
     sessionEvictions, sessionReplaced, sessionEnded, connectionError,
