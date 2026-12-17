@@ -149,13 +149,14 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
     setPhaseState((prev) => (shallowEqual(prev, nextState) ? prev : nextState));
 
     ctx.localDone = nextState.phase === 'done';
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ceremony?.ceremonyId]);
+    // A refresh can replace a player ID without changing the ceremony ID.
+    // useAnimationLoop updates the callback without restarting the clock.
+  }, [ceremony, stage]);
 
   // Idle state when no ceremony.
   useEffect(() => {
     if (!ceremony) setPhaseState(IDLE_STATE);
-  }, [ceremony?.ceremonyId]);
+  }, [ceremony]);
 
   // Drive the ceremony with useAnimationLoop (rAF-based).
   useAnimationLoop(

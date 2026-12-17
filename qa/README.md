@@ -221,3 +221,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
 - **Animal gait** — Sample the next foot pose on animation frames.
   A polling interval that spans both poses can miss a whole stride.
   Both sprites must step and travel with CSS animations disabled.
+
+- **Reload during delivery** — A replacement connection keeps the same
+  ceremony ID. The live target can change. In each of three windows the
+  crown must reach the replacement avatar before delivery finishes, with
+  one role prompt and one crown afterward. Verified in all three engines.

@@ -409,3 +409,24 @@ for (const [type, age] of [['train', 8100], ['dbbPipeline', 6400]]) {
     });
   });
 }
+
+test('refresh during crown delivery keeps the crown on the live successor in every window', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice] = pages;
+  const oldId = await host.getByTestId('player-Alice').getAttribute('data-player-id');
+  await pass(host).click();
+  await nominee(host, 'Alice').click();
+  await onAll(pages, page => expect(page.locator('[data-cm-stage]')).toHaveAttribute('data-cm-winner', oldId));
+  await alice.reload();
+  await onAll(pages, page => page.waitForFunction(previous => {
+    const winner = document.querySelector('[data-cm-stage]')?.dataset.cmWinner;
+    if (!winner || winner === previous) return false;
+    const player = document.querySelector('[data-character-id="player-' + winner + '"]')?.getBoundingClientRect();
+    const crown = document.querySelector('[data-cm-crown]')?.getBoundingClientRect();
+    return player && crown && Math.abs(crown.x - player.x - 17) < 1 && Math.abs(crown.y - player.y + 22) < 1;
+  }, oldId, { timeout: 5500 }));
+  await expect(alice.getByRole('dialog', { name: 'You have the crown!' })).toBeVisible();
+  await alice.keyboard.press('Escape');
+  await expect(button(alice, 'Reveal Cards')).toBeVisible();
+  await onAll(pages, page => expect(page.locator('[data-cm-crown]')).toHaveCount(1));
+});
