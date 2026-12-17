@@ -133,7 +133,6 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   const [sessionReplaced, setSessionReplaced] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
   const revokedRef = useRef(false);
-  const [electionRetry, setElectionRetry] = useState(0);
   const [players, setPlayers] = useState({});
   const [phase, setPhase] = useState('voting');
   const [task, setTask] = useState('');
@@ -380,10 +379,8 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   // `resolvePmRoulettePromotion`) performs the leader-flag flip atomically
   // via a multi-path update at the start of the `cabinetOut` phase.
   //
-  // Grace window: the firing decision is wrapped in a 5s setTimeout. If
-  // the leader reconnects during that window — or if someone else fires
-  // the ceremony first — the effect re-runs (players / pmRoulette are
-  // deps), the cleanup cancels our pending timer, and no ceremony starts.
+  // Only a change in election eligibility should restart the grace window.
+  // A new vote or quote can replace a snapshot without changing eligibility.
   // This covers the common "leader refreshed their tab" case where their
   // `isLeader` flag briefly disappears while onDisconnect + setupPlayer
   // round-trip through Firebase.
@@ -392,33 +389,12 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   // of `isLeader = true` are:
   //   (a) `setupPlayer` above for first-joiner into a fresh room, and
   //   (b) `resolvePmRoulettePromotion` below, fired during crownDelivery.
+  const shouldElect = connected && !sessionReplaced
+    && !Object.values(players).some(p => p.isLeader && !p.disconnected)
+    && !(pmRoulette?.expiresAt > Date.now())
+    && nonPmCandidatesSorted(players)[0]?.[0] === playerId;
   useEffect(() => {
-    if (!roomCode || !playerId || revokedRef.current || Object.keys(players).length === 0) return undefined;
-
-    // A leader who is marked `disconnected: true` (onDisconnect fired)
-    // is treated as absent for the ceremony-trigger purpose. Combined
-    // with the CEREMONY_GRACE_MS grace below, this means: leader
-    // refreshes → comes back within the grace → timer cancelled, no
-    // ceremony. Leader closes the browser for good → after the grace
-    // expires the ceremony fires and another player is crowned.
-    const hasConnectedLeader = Object.values(players).some(p => p.isLeader && !p.disconnected);
-    if (hasConnectedLeader) return undefined;
-
-    // If an active ceremony already exists, do NOT race it.
-    const nowCheck = Date.now();
-    const hasActiveCeremony = pmRoulette
-      && pmRoulette.schemaVersion === SCHEMA_VERSION
-      && (pmRoulette.expiresAt || 0) > nowCheck;
-    if (hasActiveCeremony) return undefined;
-
-    // Only the earliest-joined candidate writes.
-    const sorted = nonPmCandidatesSorted(players);
-    if (sorted.length === 0) {
-      // PM-only room: no ceremony needed. (Room cleanup when truly empty
-      // is handled by the dedicated playerCount watcher effect below.)
-      return undefined;
-    }
-    if (sorted[0][0] !== playerId) return undefined;
+    if (!roomCode || !playerId || !shouldElect) return;
 
     // Guard so rapid re-renders don't double-fire the transaction.
     if (firingRef.current) return undefined;
@@ -426,7 +402,8 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     // CEREMONY_GRACE_MS is module-scoped (exported) so tests can reuse it
     // in their `waitFor` timeouts instead of hardcoding a magic number.
     let retryTimer;
-    const graceTimer = setTimeout(async () => {
+    let cancelled = false;
+    const elect = async () => {
       // Double-check conditions at fire time — the DB may have changed
       // while we were waiting for the grace window.
       if (firingRef.current || revokedRef.current) return;
@@ -446,7 +423,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         const livePlayers = livePlayersSnap.val() || {};
         const hasConnectedLeaderLive = Object.values(livePlayers)
           .some((p) => p && p.isLeader && !p.disconnected);
-        if (hasConnectedLeaderLive) {
+        if (cancelled || hasConnectedLeaderLive || nonPmCandidatesSorted(livePlayers)[0]?.[0] !== playerId) {
           firingRef.current = false;
           return;
         }
@@ -458,18 +435,11 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         const live = liveMeta?.syncedEvent;
         const nowLocal = Date.now();
         const evictions = pendingEvictions(liveMeta?.sessionEvictions, nowLocal);
-        if (evictions.length) {
+        const blockedUntil = Math.max(0, ...evictions.map(e => e.expiresAt),
+          IMPORTANT_EVENTS.includes(live?.type) ? live.expiresAt || 0 : 0);
+        if (cancelled || blockedUntil > nowLocal) {
           firingRef.current = false;
-          retryTimer = setTimeout(() => setElectionRetry(n => n + 1),
-            Math.max(...evictions.map(e => e.expiresAt)) - nowLocal + 50);
-          return;
-        }
-        const blockedByEvent = live
-          && IMPORTANT_EVENTS.includes(live.type)
-          && (live.expiresAt || 0) > nowLocal;
-        if (blockedByEvent) {
-          const retryIn = Math.max(100, (live.expiresAt || nowLocal) + 50 - nowLocal);
-          setTimeout(() => { firingRef.current = false; }, retryIn);
+          if (!cancelled) retryTimer = setTimeout(elect, blockedUntil - nowLocal + 50);
           return;
         }
 
@@ -515,10 +485,11 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         console.error('[useRoom] firePmRoulette failed', err);
         firingRef.current = false;
       }
-    }, CEREMONY_GRACE_MS);
+    };
+    const graceTimer = setTimeout(elect, CEREMONY_GRACE_MS);
 
-    return () => { clearTimeout(graceTimer); clearTimeout(retryTimer); };
-  }, [players, roomCode, playerId, pmRoulette, electionRetry]);
+    return () => { cancelled = true; clearTimeout(graceTimer); clearTimeout(retryTimer); };
+  }, [shouldElect, roomCode, playerId]);
 
   // Reset the firing guard when a ceremony clears AND the leader has been
   // promoted. Without the hasLeader check, the guard resets too early:

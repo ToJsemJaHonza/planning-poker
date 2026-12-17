@@ -130,3 +130,29 @@ test('browser back leaves the room and forward restores the same vote', async ({
   await count('Voting (1/2)');
   await onAll(peers, page => expect(page.locator('[data-character-sprite="player"]')).toHaveCount(2));
 });
+
+test('leader departure starts a single election even while players vote', async ({ context }) => {
+  const [host, alice, bob] = await desktop(context);
+  const remaining = [alice, bob];
+  await host.goBack();
+  await expect(button(host, 'Create Room')).toBeVisible();
+  const started = Date.now();
+  // Keep the roster busy through the original 10 s reconnect grace.
+  for (const card of ['3', '5', '8', '13', '21']) {
+    await alice.waitForTimeout(1700);
+    await button(alice, card).click();
+    await expect(button(alice, card)).toHaveAttribute('aria-pressed', 'true');
+  }
+  await onAll(remaining, page => expect(page.locator('[data-cm-stage]')).toBeVisible({ timeout: 5000 }));
+  expect(Date.now() - started).toBeGreaterThan(9000);
+  const winners = await onAll(remaining, page => page.locator('[data-cm-stage]').getAttribute('data-cm-winner'));
+  expect(winners[0]).toBeTruthy();
+  expect(winners[0]).toBe(winners[1]);
+  await onAll(remaining, async page => {
+    await expect(page.locator('[data-cm-stage]')).toHaveCount(0, { timeout: 26000 });
+    await expect(page.locator('[data-cm-crown]')).toHaveCount(1);
+    await expect(page.locator('[data-phase-label]')).toHaveText('Voting (1/2)');
+  });
+  const controls = await onAll(remaining, page => button(page, 'Reveal Cards').count());
+  expect(controls.sort()).toEqual([0, 1]);
+});

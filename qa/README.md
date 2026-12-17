@@ -151,3 +151,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   Mark only this connection offline on Room unmount, omitting it from peer
   counts. Forward restores the same seat and vote. Manager and other player
   both verified 1/2 → 0/1 → 1/2 in all three engines.
+
+- **Election under load** — Five vote changes previously postponed
+  succession past the reconnect grace. The earliest connected eligible
+  player waits 10 seconds, rechecks presence, and defers until any blocking
+  scene finishes. In all three engines the two remaining windows saw the
+  same winner, one crown each, one controller overall and the last vote.
