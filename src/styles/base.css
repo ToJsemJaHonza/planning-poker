@@ -28,7 +28,6 @@ body {
 }
 .task-gauntlet-snap { animation: gauntletSnap 400ms ease-out both; transform-origin: center bottom; }
 
-html { scrollbar-gutter: stable; }
 button, a { touch-action: manipulation; }
 .results-open {
   position: fixed; bottom: 48px; left: 50%; z-index: 60;

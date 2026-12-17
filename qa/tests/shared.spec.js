@@ -257,14 +257,29 @@ test('charge builds over time, shakes only the chosen screen and clears on leave
   await expect(host.locator('[data-chosen]')).toHaveCount(0);
   await expect(bob.locator('[data-chosen]')).toHaveCount(0);
   await onAll(pages, page => expect(page.locator('[data-power-level]')).toHaveAttribute('data-power-level', '4'));
-  await expect(alice.locator('[data-room-header]')).toHaveCSS('animation-name', 'crown-shake');
+  await expect(alice.locator('[data-player-grid]')).toHaveCSS('animation-name', 'crown-shake');
   await alice.screenshot({ path: test.info().outputPath('max-charge.png') });
   await host.mouse.move(10, 10);
   await onAll(pages, page => expect(page.locator('[data-power-level], [data-chosen]')).toHaveCount(0));
   await bob.emulateMedia({ reducedMotion: 'reduce' });
   await nominee(host, 'Bob').hover();
   await expect(bob.locator('[data-power-level]')).toHaveAttribute('data-power-level', '1');
-  await expect(bob.locator('[data-room-header]')).toHaveCSS('animation-name', 'none');
+  await expect(bob.locator('[data-player-grid]')).toHaveCSS('animation-name', 'none');
   await button(host, 'Cancel').click();
   await onAll(pages, page => expect(page.locator('[data-chosen]')).toHaveCount(0));
+});
+
+test('short desktop rooms fill the right edge, tall rooms remain scrollable', async ({ context }) => {
+  const pages = await desktop(context);
+  const checkWidth = page => expect.poll(() => page.evaluate(() =>
+    window.innerWidth - document.querySelector('[data-room-header]').getBoundingClientRect().right
+  ), { timeout: 1200 }).toBe(0);
+  await onAll(pages, checkWidth);
+  await onAll(pages, async page => {
+    await page.setViewportSize({ width: 1024, height: 310 });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await checkWidth(page);
+  });
 });

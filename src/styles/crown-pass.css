@@ -76,7 +76,7 @@
 .crown-aura.charging i:nth-child(2) { opacity: calc(var(--power) - 1); }
 .crown-aura.charging i:nth-child(3) { opacity: calc(var(--power) - 2); }
 @media (prefers-reduced-motion: no-preference) {
-  [data-chosen] :is([data-room-header], [data-phase-bar], [data-task-bar], [data-player-grid], [data-character-id], [data-cm-crown]) {
+  [data-chosen] :is([data-phase-bar], [data-player-grid], [data-character-id], [data-cm-crown], [data-task-display]) {
     animation: crown-shake 320ms steps(2) infinite;
   }
 }

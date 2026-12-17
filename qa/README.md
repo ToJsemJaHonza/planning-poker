@@ -188,3 +188,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
 
 - **Visual decision** — Keep the edges of the screen empty. Charging belongs
   on the sprite. Do not bring back side flames or full-screen overlays.
+
+- **Right edge** — Reserve scrollbar space only when scrolling is needed.
+  Keep header edges stationary during charging. Each window filled the
+  desktop viewport, scrolled at 310 px height and returned to full width
+  on resize in Chromium, Firefox and WebKit.
