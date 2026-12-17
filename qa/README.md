@@ -238,3 +238,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   setup when sharing a localStorage snapshot. Keep the joins concurrent.
   Read and write each fixture snapshot in one IndexedDB transaction,
   then notify peers. Recheck refresh, split votes and mixed motion together.
+
+- **Opening crown** — Resize the creator's desktop from 1280 to 1660 px
+  and join from a second window during the PM walk. The destination used
+  to miss by 136 px. At casting time the PM must line up with the current
+  seat within 1 px in both windows. The first completed tick clears only
+  the matching ceremony. Passed in Chromium, Firefox and WebKit.

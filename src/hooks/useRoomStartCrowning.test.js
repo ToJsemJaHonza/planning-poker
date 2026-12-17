@@ -164,12 +164,8 @@ describe('useRoomStartCrowning — first-leader one-shot', () => {
     expect(after.ceremonyId).toBe('existing-1');
   });
 
-  it('cleanupPayload sets the sticky flag atomically with clearing the payload', async () => {
-    // Seed a live payload whose startedAt is far enough in the past that
-    // the stale-check guard (elapsed > 3500 + 500 ms) triggers
-    // cleanupPayload immediately on mount. That's the same code path the
-    // end-of-ceremony tick takes, so we exercise the atomic update
-    // without having to drive the animation loop.
+  it('the first late tick sets the sticky flag atomically with clearing the payload', async () => {
+    // A client arriving after the ceremony finishes immediately on mount.
     const seededPayload = {
       ceremonyId: 'seed-1',
       startedAt: Date.now() - 10_000,

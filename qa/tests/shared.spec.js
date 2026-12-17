@@ -460,3 +460,24 @@ test('an expired ceremony left in storage cannot block a new crown selection', a
   await host.keyboard.press('Escape');
   await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(0));
 });
+
+test('opening ceremony targets the current seat after a join and desktop resize', async ({ context }) => {
+  const [host, alice] = await onAll(['Host', 'Alice'], name => lobby(context, name));
+  await host.emulateMedia({ reducedMotion: 'reduce' });
+  const code = await create(host, 'Player');
+  const id = await host.getByTestId('player-Host').getAttribute('data-player-id');
+  // Wait for the opening walk to start, then change both the roster and
+  // the viewport while the PM still approaches the first player.
+  await host.waitForFunction(() => document.querySelector('[data-character-id="pm"]')?.style.zIndex === '55');
+  await Promise.all([host.setViewportSize({ width: 1660, height: 900 }), join(alice, code)]);
+  await onAll([host, alice], async page => {
+    await expect(page.locator('[data-cm-crown]')).toBeVisible();
+    await expect.poll(() => page.evaluate(id => {
+      const pm = document.querySelector('[data-character-id="pm"]').getBoundingClientRect();
+      const seat = document.querySelector('[data-figure-placeholder="' + id + '"]').getBoundingClientRect();
+      return Math.hypot(pm.x - seat.x, pm.y - seat.y - 15);
+    }, id), { timeout: 950 }).toBeLessThan(1);
+  });
+  await expect(pass(host)).toBeEnabled();
+  await onAll([host, alice], page => expect(page.locator('[data-cm-crown]')).toHaveCount(1));
+});
