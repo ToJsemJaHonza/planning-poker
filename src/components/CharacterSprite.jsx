@@ -56,6 +56,7 @@ function toPmModel(character) {
 
 export default function CharacterSprite({ character, volunteer = -1, charged }) {
   const { position, zIndex, hidden, sprite } = character;
+  const walking = character.action?.type === 'walkTo';
   const x = position.x - SPRITE_W / 2;
   const y = position.y - SPRITE_H / 2;
 
@@ -81,7 +82,7 @@ export default function CharacterSprite({ character, volunteer = -1, charged }) 
     <div
       data-character-id={character.id}
       data-character-sprite={sprite}
-      data-motion={character.action?.type === 'walkTo' ? 'walking' : 'idle'}
+      data-motion={walking ? 'walking' : 'idle'}
       style={{
         position: 'fixed',
         left: 0,
@@ -111,7 +112,7 @@ export default function CharacterSprite({ character, volunteer = -1, charged }) 
             <div data-pixel-gait>
             <PlayerFigure
               name={character.name || 'anon'}
-              walkFrame={volunteer >= 0 ? null : character.walkFrame}
+              walkFrame={walking && volunteer < 0 ? character.walkFrame : null}
               pose={volunteer >= 0 ? (charged ? 'hips' : 'volunteer')
                 : character.pose === 'walk1' || character.pose === 'walk2' ? null : character.pose}
               fukEyes={volunteer < 0 && !!character.fukEyes}

@@ -244,3 +244,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   to miss by 136 px. At casting time the PM must line up with the current
   seat within 1 px in both windows. The first completed tick clears only
   the matching ceremony. Passed in Chromium, Firefox and WebKit.
+
+- **Idle poses** — On a 24-seat board, narrow the desktop to 920 px.
+  After changing rows, the player should resume their own idle pose.
+  The previous renderer froze on the last walking frame. Compared the
+  actual pixel shadows in three windows per browser engine.

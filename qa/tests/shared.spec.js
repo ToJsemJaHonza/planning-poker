@@ -481,3 +481,37 @@ test('opening ceremony targets the current seat after a join and desktop resize'
   await expect(pass(host)).toBeEnabled();
   await onAll([host, alice], page => expect(page.locator('[data-cm-crown]')).toHaveCount(1));
 });
+
+async function crowdedDesktop(context) {
+  const pages = await desktop(context);
+  await pages[0].evaluate(async () => {
+    const { db, ref, update } = await import('./session-firebase.js');
+    const code = new URL(location.href).searchParams.get('room');
+    const now = Date.now() - 60000;
+    await update(ref(db, 'rooms/' + code + '/players'), Object.fromEntries(
+      Array.from({ length: 22 }, (_, i) => ['seat' + i, {
+        name: 'Guest' + i, joinedAt: now + i, role: 'player', isLeader: false, disconnected: false,
+      }])
+    ));
+  });
+  await onAll(pages, page => expect(page.locator('[data-player-id]')).toHaveCount(24));
+  return pages;
+}
+
+test('a crowded board restores the idle pose after players change rows', async ({ context }) => {
+  const pages = await crowdedDesktop(context);
+  await onAll(pages, async page => {
+    const sprite = page.locator('[data-character-id="player-seat9"]');
+    await page.setViewportSize({ width: 920, height: 800 });
+    await expect(sprite).toHaveAttribute('data-motion', 'walking');
+    await expect(sprite).toHaveAttribute('data-motion', 'idle');
+    const idle = await sprite.evaluate(async node => {
+      const { computePlayerShadow } = await import('../src/components/PlayerFigure.jsx');
+      const reference = document.createElement('div');
+      reference.style.boxShadow = computePlayerShadow('Guest9');
+      const pixels = node.querySelector('[data-pixel-gait] > div > div');
+      return !!reference.style.boxShadow && pixels.style.boxShadow === reference.style.boxShadow;
+    });
+    expect(idle, 'A stopped player should have both feet at rest').toBe(true);
+  });
+});
