@@ -193,3 +193,15 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   Keep header edges stationary during charging. Each window filled the
   desktop viewport, scrolled at 310 px height and returned to full width
   on resize in Chromium, Firefox and WebKit.
+
+- **Direct transfer** — Click the candidate or use Tab and Enter. A manager
+  starts crown delivery immediately (5 s). For a voting leader, removal
+  comes first (10 s total). No lottery. The finishing transaction checks the
+  same ceremony and a connected recipient. Leaving before completion keeps
+  the original leader in charge. The old role stays unchanged, so previous
+  managers observe and previous voting leaders keep voting. Only the new
+  leader chooses Player + PM (Escape defaults to this) or PM only. The latter
+  clears normal and split votes during voting. After reveal, existing cards
+  count through scoring and the next round starts without the new PM.
+  Three-engine checks covered chained transfers, a departing recipient,
+  refresh, result persistence and scoring.

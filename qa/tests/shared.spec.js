@@ -283,3 +283,78 @@ test('short desktop rooms fill the right edge, tall rooms remain scrollable', as
     await checkWidth(page);
   });
 });
+
+async function transfer(pages, host, next, name) {
+  await pass(host).click();
+  await nominee(host, name).click();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-candidate]')).toHaveCount(0, { timeout: 2000 });
+    await expect(page.locator('[data-cm-stage]')).toBeVisible();
+    await expect(page.locator('[data-cm-stage]')).toHaveAttribute('data-cm-phase', 'crownDelivery');
+  });
+  const choice = next.getByRole('dialog', { name: 'You have the crown!' });
+  await expect(choice).toBeVisible({ timeout: 8000 });
+  for (const page of pages.filter(p => p !== next)) {
+    await expect(page.getByRole('dialog', { name: 'You have the crown!' })).toHaveCount(0);
+    await expect(button(page, 'Reveal Cards')).toHaveCount(0);
+  }
+  return choice;
+}
+
+test('direct transfer keeps the old PM observing, and a voting leader stays a player', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await button(alice, '8').click();
+  await button(bob, '5').click();
+  const choice = await transfer(pages, host, alice, 'Alice');
+  await button(choice, 'Player + PM').click();
+  await expect(button(alice, '8')).toHaveAttribute('aria-pressed', 'true');
+  await expect(host.locator('[data-card-picker]')).toHaveCount(0);
+  await expect(button(alice, 'Reveal Cards')).toBeEnabled();
+  const second = await transfer(pages, alice, bob, 'Bob');
+  await button(second, 'PM only').click();
+  await expect(button(bob, 'Reveal Cards')).toBeEnabled();
+  await expect(bob.locator('[data-card-picker]')).toHaveCount(0);
+  await expect(button(alice, '8')).toHaveAttribute('aria-pressed', 'true');
+  await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (1/1)'));
+  await button(bob, 'Reveal Cards').click();
+  await onAll(pages, page => expect(page.getByRole('dialog').locator('strong')).toHaveText(['8']));
+});
+
+test('PM only preserves revealed results through refresh until next round', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await button(host, '+ Add tasks').click();
+  await host.locator('[data-task-title-input]').fill('Shared score');
+  await button(host, 'Save').click();
+  await onAll(pages, page => expect(page.locator('[data-task-chip]')).toHaveCount(1));
+  await Promise.all([button(alice, '5').click(), button(bob, '8').click()]);
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (2/2)');
+  await button(host, 'Reveal Cards').click();
+  await onAll(pages, page => expect(page.getByRole('dialog').locator('strong')).toHaveText(['8']));
+  await button(host, 'Close').click();
+  await expect(host.locator('[data-pixel-runner]')).toHaveCount(0);
+  const choice = await transfer(pages, host, bob, 'Bob');
+  await button(choice, 'PM only').click();
+  await expect(choice).toHaveCount(0);
+  await bob.reload();
+  await expect(bob.getByRole('dialog').locator('strong')).toHaveText(['8']);
+  await button(bob.getByRole('dialog'), 'New Round').click();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-task-chip-score]')).toHaveText('8');
+    await expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/1)');
+  });
+  await expect(bob.locator('[data-card-picker]')).toHaveCount(0);
+});
+
+test('transfer aborts when the selected player leaves before delivery', async ({ context }) => {
+  const [host, alice, bob] = await desktop(context);
+  await pass(host).click();
+  await nominee(host, 'Alice').click();
+  await expect(bob.locator('[data-cm-stage]')).toBeVisible();
+  await alice.goBack();
+  await expect(host.locator('[data-cm-stage]')).toHaveCount(0);
+  await expect(pass(host)).toBeEnabled();
+  await expect(pass(bob)).toHaveCount(0);
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (0/1)');
+});

@@ -27,7 +27,7 @@ import TaskListPanel from './room/TaskListPanel';
 import TaskMagic from './room/TaskMagic';
 import TaskSwitchToast from './room/TaskSwitchToast';
 import PhaseBar from './room/PhaseBar';
-import CrownPass from './room/CrownPass';
+import CrownPass, { LeaderChoice } from './room/CrownPass';
 import { useCrownPass } from '../hooks/useCrownPass';
 import StatusBar from './room/StatusBar';
 import LeaderBanner from './room/LeaderBanner';
@@ -105,7 +105,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
   const ceremonyForHook = smIsValid && !smIsStale ? pmRoulette : null;
 
   const onLeaderPromote = useCallback(() => {
-    if (!pmRoulette) return;
+    if (!pmRoulette || pmRoulette.manual) return;
     resolvePmRoulettePromotion?.(pmRoulette);
   }, [pmRoulette, resolvePmRoulettePromotion]);
 
@@ -381,6 +381,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
         onToggleSplit={toggleSplit} onReveal={handleReveal} onNewRound={handleNewRound}
       />}
       {pass.picking && <CrownPass pass={pass} canControl={canControl} />}
+      {canControl && effectiveRole === 'choosing' && <LeaderChoice pass={pass} revealed={phase === 'revealed'} />}
       {pass.error && <p className="pass-error" role="alert">{pass.error}</p>}
       {phase === 'revealed' && !showResult && <button className="results-open" onClick={() => setShowResult(true)}>Show results</button>}
 
@@ -441,7 +442,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
         phaseState={slotMachinePhaseState}
       />
 
-      {showResult && phase === 'revealed' && (() => {
+      {showResult && phase === 'revealed' && !pass.picking && !pmRoulette?.manual && effectiveRole !== 'choosing' && (() => {
         const active = taskList?.activeId ? taskList.items?.[taskList.activeId] : null;
         return (
           <ResultModal

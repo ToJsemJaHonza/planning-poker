@@ -35,7 +35,15 @@ export function claimSession(room, { playerId, playerName, role, deviceId, previ
     players[oldId] = { ...old, disconnected: true, isLeader: false, replacedBy: playerId };
     if (meta.shameTimer?.holdoutId === oldId) meta.shameTimer = { ...meta.shameTimer, holdoutId: playerId };
     if (meta.roomStartCrowning?.winnerId === oldId) meta.roomStartCrowning = { ...meta.roomStartCrowning, winnerId: playerId };
-    if (meta.pmRoulette?.winnerId === oldId) meta.pmRoulette = { ...meta.pmRoulette, winnerId: playerId };
+    if (meta.pmRoulette?.winnerId === oldId) meta.pmRoulette = {
+      ...meta.pmRoulette, winnerId: playerId,
+      candidateIds: meta.pmRoulette.candidateIds?.map(id => id === oldId ? playerId : id) || [playerId],
+      candidateNames: { ...meta.pmRoulette.candidateNames, [playerId]: playerName },
+    };
+    if (meta.pmRoulette?.manual && meta.pmRoulette.outgoingLeaderId === oldId) {
+      meta.pmRoulette = { ...meta.pmRoulette, outgoingLeaderId: playerId };
+    }
+    if (meta.syncedEvent?.type === 'crownPick') delete meta.syncedEvent;
     // Reload is a continuation; an additional tab is a takeover, even if the
     // old connection is temporarily offline. Both preserve all vote columns.
     if (oldId !== previousPlayerId) {

@@ -68,10 +68,10 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
       && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const table = phaseTableFor({
-      wasCompressed: !!ceremony.wasCompressed,
-      reducedMotion,
-    });
+    const roomTable = ceremony.manual && !ceremony.outgoingLeaderHadCrown
+      ? [{ phase: 'crownDelivery', startAt: 0, duration: 5000 }, { phase: 'done', startAt: 5000, duration: 0 }]
+      : phaseTableFor({ wasCompressed: !!ceremony.wasCompressed, reducedMotion: false });
+    const table = reducedMotion ? phaseTableFor({ reducedMotion }) : roomTable;
 
     const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 900;
@@ -87,7 +87,7 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
       ceremony,
       reelOrders,
       table,
-      roomTable: phaseTableFor({ wasCompressed: !!ceremony.wasCompressed, reducedMotion: false }),
+      roomTable,
       reducedMotion,
       winnerIndexInReel2,
       nearMissIndexInReel2,
@@ -168,7 +168,7 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
     if (!ceremony) return;
 
     const table = contextRef.current?.table;
-    if (!table || contextRef.current.reducedMotion) return;
+    if (!table || contextRef.current.reducedMotion || ceremony.manual) return;
     const totalDuration = totalDurationFor(table);
 
     const onKeyDown = (e) => {

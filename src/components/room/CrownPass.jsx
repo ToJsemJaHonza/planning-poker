@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 const calls = [
   'I’ll cancel the daily!', 'I brought snacks!', 'No more scope creep!',
@@ -13,12 +13,33 @@ export function CrownCandidate({ pass, id, name, index }) {
   return <div data-candidate={name} data-charged={charged || undefined}>
     <span className="crown-call">{label}</span>
     {pass.canControl && <button className="crown-hit" aria-label={'Crown ' + name}
+      onClick={() => pass.act('choose', id)}
       onPointerEnter={() => pass.act('hover', id)}
       onPointerLeave={() => pass.act('hover')}
       onFocus={() => pass.act('hover', id)}
       onBlur={() => pass.act('hover')}
     />}
   </div>;
+}
+
+export function LeaderChoice({ pass, revealed }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog ref={ref} className="crown-pass" aria-labelledby="leader-choice"
+    onCancel={e => { e.preventDefault(); pass.act('player'); }}>
+    <h2 id="leader-choice">You have the crown!</h2>
+    <p>Want to keep voting?</p>
+    <p>{revealed ? 'Revealed results will stay the same.' : 'PM only removes your vote from this round.'}</p>
+    <div className="pass-roles">
+      <button className="pass-button" onClick={() => pass.act('player')}>Player + PM</button>
+      <button className="pass-button" onClick={() => pass.act('pm')}>PM only</button>
+    </div>
+    {pass.error && <p role="alert">{pass.error}</p>}
+  </dialog>;
 }
 
 export default function CrownPass({ pass, canControl }) {

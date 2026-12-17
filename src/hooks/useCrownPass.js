@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { db, ref, runTransaction } from '../firebase';
 import { pendingEvictions } from '../events/sessionEviction';
+import { buildCeremonyPayload } from '../events/slotMachine';
 
 const isCandidate = player => player && !player.isLeader && !player.disconnected
   && !player.replacedBy && player.role === 'player';
@@ -35,6 +36,18 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
         if (!owner?.isLeader || owner.disconnected || owner.replacedBy) return;
         const meta = { ...room.meta };
         const current = meta.syncedEvent;
+        if (action === 'player' || action === 'pm') {
+          if (owner.role !== 'choosing') return;
+          const next = { ...owner, role: action };
+          if (action === 'pm') {
+            if (meta.phase === 'revealed') next.role = 'pmNext';
+            else {
+              next.vote = next.voteFe = next.voteBe = null;
+              if (meta.shameTimer?.holdoutId === playerId) delete meta.shameTimer;
+            }
+          }
+          return { ...room, meta, players: { ...room.players, [playerId]: next } };
+        }
         if (action === 'open') {
           if (meta.pmRoulette || meta.roomStartCrowning || pendingEvictions(meta.sessionEvictions, now).length
             || !Object.values(room.players).some(isCandidate)
@@ -43,6 +56,17 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
         } else {
           if (current?.type !== 'crownPick' || current.owner !== playerId || current.startedAt !== event?.startedAt) return;
           if (action === 'cancel') delete meta.syncedEvent;
+          if (action === 'choose') {
+            const winner = room.players[id];
+            if (current.expiresAt <= now || !isCandidate(winner) || meta.pmRoulette
+              || meta.roomStartCrowning || pendingEvictions(meta.sessionEvictions, now).length) return;
+            const ceremony = buildCeremonyPayload({
+              players: { [playerId]: owner, [id]: winner },
+              outgoingLeader: { id: playerId, data: owner }, now,
+            });
+            meta.pmRoulette = { ...ceremony, manual: true };
+            delete meta.syncedEvent;
+          }
           if (action === 'hover') {
             if (id && !isCandidate(room.players[id])) return;
             if ((current.target || null) === (id || null)) return;
@@ -52,6 +76,7 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
         return { ...room, meta };
       });
       if (!committed && action === 'open') setError('Wait for the current scene to finish, then try again.');
+      if (!committed && action === 'choose') setError('That player is unavailable. Pick another player.');
     } catch {
       setError('Could not update the room. Try again.');
     }

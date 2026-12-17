@@ -573,6 +573,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
       [`rooms/${roomCode}/meta/phase`]: 'voting',
     };
     Object.keys(livePlayers).forEach((id) => {
+      if (livePlayers[id].role === 'pmNext') updates[`rooms/${roomCode}/players/${id}/role`] = 'pm';
       updates[`rooms/${roomCode}/players/${id}/vote`] = null;
       updates[`rooms/${roomCode}/players/${id}/voteFe`] = null;
       updates[`rooms/${roomCode}/players/${id}/voteBe`] = null;
@@ -698,12 +699,25 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   const clearPmRoulette = useCallback(async (ceremony) => {
     if (!roomCode || revokedRef.current) return;
     try {
-      const snap = await get(ref(db, `rooms/${roomCode}/meta/pmRoulette`));
-      const current = snap.val();
-      if (!current) return;
-      if (!ceremony || current.ceremonyId === ceremony.ceremonyId) {
-        await set(ref(db, `rooms/${roomCode}/meta/pmRoulette`), null);
-      }
+      await runTransaction(ref(db, `rooms/${roomCode}`), room => {
+        const current = room?.meta?.pmRoulette;
+        if (!current || revokedRef.current || (ceremony && current.ceremonyId !== ceremony.ceremonyId)) return;
+        const meta = { ...room.meta, pmRoulette: null };
+        if (!current.manual) return { ...room, meta };
+        // All viewers reach this point. Only the first matching transaction
+        // can promote, and the previous leader stays if the target left.
+        const oldId = current.outgoingLeaderId, newId = current.winnerId;
+        const old = room.players?.[oldId], winner = room.players?.[newId];
+        if (!old?.isLeader || !winner || winner.disconnected || winner.replacedBy || winner.role !== 'player') {
+          return { ...room, meta };
+        }
+        return {
+          ...room,
+          meta: { ...meta, leaderChangedAt: Date.now(), pmQuote: '', roomStartCrowned: true },
+          players: { ...room.players, [oldId]: { ...old, isLeader: false },
+            [newId]: { ...winner, isLeader: true, role: 'choosing' } },
+        };
+      }, { applyLocally: false });
     } catch (err) {
       console.error('[useRoom] clearPmRoulette failed', err);
     }
@@ -731,7 +745,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
       get(ref(db, `rooms/${roomCode}/players`)).then((snap) => {
         const live = snap.val() || {};
         const hasLeader = Object.values(live).some((p) => p && p.isLeader);
-        if (!hasLeader) {
+        if (!hasLeader && !snapshot.manual) {
           resolvePmRoulettePromotion(snapshot).then(() => {
             clearPmRoulette(snapshot);
           });
@@ -806,6 +820,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     if (isDifferent) {
       const livePlayers = playersSnap.val() || {};
       Object.keys(livePlayers).forEach((pid) => {
+        if (livePlayers[pid].role === 'pmNext') updates[`rooms/${roomCode}/players/${pid}/role`] = 'pm';
         updates[`rooms/${roomCode}/players/${pid}/vote`] = null;
         updates[`rooms/${roomCode}/players/${pid}/voteFe`] = null;
         updates[`rooms/${roomCode}/players/${pid}/voteBe`] = null;
@@ -915,7 +930,8 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     // changes what we are estimating just as much as selecting a task.
     if (nextActiveId !== currentActiveId) {
       const playersSnap = await get(ref(db, `rooms/${roomCode}/players`));
-      for (const pid of Object.keys(playersSnap.val() || {})) {
+      for (const [pid, player] of Object.entries(playersSnap.val() || {})) {
+        if (player.role === 'pmNext') updates[`rooms/${roomCode}/players/${pid}/role`] = 'pm';
         for (const field of ['vote', 'voteFe', 'voteBe']) {
           updates[`rooms/${roomCode}/players/${pid}/${field}`] = null;
         }
