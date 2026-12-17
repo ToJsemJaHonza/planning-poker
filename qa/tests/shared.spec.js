@@ -515,3 +515,28 @@ test('a crowded board restores the idle pose after players change rows', async (
     expect(idle, 'A stopped player should have both feet at rest').toBe(true);
   });
 });
+
+test('crowded rooms keep the last row selectable and update only the charged pose', async ({ context }) => {
+  const pages = await crowdedDesktop(context);
+  const [host] = pages;
+  await pass(host).click();
+  const pick = nominee(host, 'Guest21');
+  await pick.scrollIntoViewIfNeeded();
+  await onAll(pages, page => expect(page.locator('[data-character-sprite="player"][data-motion="idle"]')).toHaveCount(24));
+  const pixels = (page, id) => page.locator('[data-character-id="player-seat' + id + '"] [data-pixel-gait] > div > div')
+    .evaluate(node => node.style.boxShadow);
+  const idle = await pixels(host, 21);
+  const neighbor = await pixels(host, 20);
+  await pick.hover();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-character-id="player-seat21"] .charging')).toHaveCount(1);
+    expect(await pixels(page, 21) === idle).toBe(false);
+    expect(await pixels(page, 20) === neighbor).toBe(true);
+  });
+  // The first player can occupy the upper-left corner after scrolling.
+  await host.locator('[data-status-bar]').hover();
+  await onAll(pages, async page => {
+    await expect(page.locator('.charging')).toHaveCount(0);
+    expect(await pixels(page, 21) === idle).toBe(true);
+  });
+});

@@ -249,3 +249,11 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   After changing rows, the player should resume their own idle pose.
   The previous renderer froze on the last walking frame. Compared the
   actual pixel shadows in three windows per browser engine.
+
+- **Stationary figures** — The stage models mutate in place, so memoize
+  primitive visual props. In a one-second Chromium development sample with
+  three windows and 24 players, a temporary counter at PlayerFigure entry
+  for 22 stationary guests measured 2,376 calls per window before, 0 after.
+  This counts React calls, not GPU paints. Confirm that the last row still
+  charges on hover, neighbors retain their pose and moving to the footer
+  restores the idle sprite. All three engines passed.
