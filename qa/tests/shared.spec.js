@@ -99,3 +99,19 @@ test('takeover does not remeasure a stationary grid every animation frame', asyn
   await expect(button(next, '8')).toHaveAttribute('aria-pressed', 'true');
   await onAll([host, bob, next], page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (1/2)'));
 });
+
+test('refresh keeps one avatar per player without replaying a fresh entrance', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice] = pages;
+  await button(alice, '13').click();
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (1/2)');
+  await alice.reload();
+  await expect(button(alice, '13')).toHaveAttribute('aria-pressed', 'true');
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-phase-label]')).toHaveText('Voting (1/2)');
+    await expect(page.locator('[data-character-sprite="player"]')).toHaveCount(2, { timeout: 1500 });
+    await expect(page.locator('[data-session-eviction]')).toHaveCount(0);
+  });
+  const id = await alice.getByTestId('player-Alice').getAttribute('data-player-id');
+  await expect(alice.locator(`[data-character-id="player-${id}"]`)).toHaveAttribute('data-motion', 'idle', { timeout: 1000 });
+});

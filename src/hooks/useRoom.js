@@ -289,7 +289,14 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
 
     const unsubPlayers = onValue(playersRef, (snap) => {
       const data = snap.val() || {};
-      setPlayers(Object.fromEntries(Object.entries(data).filter(([, p]) => !p.replacedBy)));
+      // A reload rotates the database key. Keep the link for the renderer
+      // without sending any extra fields to the database.
+      const roster = Object.fromEntries(Object.entries(data).filter(([, p]) => !p.replacedBy));
+      for (const [id, player] of Object.entries(data)) {
+        const nextId = player.replacedBy;
+        if (nextId && roster[nextId]) roster[nextId] = { ...roster[nextId], previousId: id };
+      }
+      setPlayers(roster);
       if (data[playerId]?.replacedBy) {
         endSession(data[playerId].evictedAt);
       }

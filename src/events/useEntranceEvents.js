@@ -138,7 +138,7 @@ export function useEntranceEvents({
     let cinematicClaimedThisTick = !!activeEntrance;
 
     for (const [id, data] of playerEntries) {
-      if (triggeredRef.current.has(id)) continue;
+      if (data?.previousId || triggeredRef.current.has(id)) continue;
 
       const displayName = data?.name || '';
       const match = findEntranceForName(displayName);

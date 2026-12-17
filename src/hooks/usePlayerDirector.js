@@ -194,6 +194,12 @@ export function usePlayerDirector({
       const charId = `player-${id}`;
       if (!stage.has(charId)) {
         const data = lastDataRef.current[id] || { name: id };
+        // A refresh replaces a connection, not a person. Cancel any exit
+        // already in progress, except a ghost owned by the BONK director.
+        if (data.previousId) {
+          const previous = stage.get(`player-${data.previousId}`);
+          if (previous && !previous.evictionControlled) stage.remove(previous.id);
+        }
         const displayName = data.name || id;
         const dir = safeHashDir(displayName).dir;
         const index = indexById.get(id) ?? 0;
@@ -214,7 +220,8 @@ export function usePlayerDirector({
         const alreadyWalkedIn = hasWalkedInThisSession(roomCode, charId);
         const joinedAt = typeof data.joinedAt === 'number' ? data.joinedAt : 0;
         const age = Date.now() - joinedAt;
-        const isFreshJoin = motionMode !== 'reduced' && !alreadyWalkedIn && joinedAt > 0 && age >= 0 && age <= JOIN_WINDOW_MS;
+        const isFreshJoin = !data.previousId && motionMode !== 'reduced' && !alreadyWalkedIn
+          && joinedAt > 0 && age >= 0 && age <= JOIN_WINDOW_MS;
         const startX = isFreshJoin ? offscreenX(dir, vw) : target.x;
         stage.add({
           id: charId,

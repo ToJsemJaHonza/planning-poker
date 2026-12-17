@@ -140,3 +140,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   Chromium. Keep layout observers mounted through animation-only renders.
   All three engines passed the limit of fewer than 8 reads per window while
   the PM moved, the old window retired and the replacement kept its vote.
+
+- **Reload** — A quick refresh showed three avatars to peers for two
+  voters. The roster now derives the previous connection from the retired
+  record, skips re-entry and removes its outgoing sprite, except when BONK
+  owns it. Three windows verified one sprite per player, retained vote and
+  no duplicate entrance. The four-window takeover still passed in all engines.
