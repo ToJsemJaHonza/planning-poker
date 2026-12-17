@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { db, ref, runTransaction } from '../firebase';
 import { pendingEvictions } from '../events/sessionEviction';
-import { buildCeremonyPayload } from '../events/slotMachine';
+import { buildCeremonyPayload, isStalePayload } from '../events/slotMachine';
 
 const isCandidate = player => player && !player.isLeader && !player.disconnected
   && !player.replacedBy && player.role === 'player';
@@ -49,6 +49,9 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
           return { ...room, meta, players: { ...room.players, [playerId]: next } };
         }
         if (action === 'open') {
+          // All viewers may have closed their windows before cleanup.
+          // Retire only a stale ceremony in the same write as selection.
+          if (meta.pmRoulette && isStalePayload(meta.pmRoulette, now)) delete meta.pmRoulette;
           if (meta.pmRoulette || meta.roomStartCrowning || pendingEvictions(meta.sessionEvictions, now).length
             || !Object.values(room.players).some(isCandidate)
             || (['train', 'dbbPipeline', 'chicken', 'specialRound'].includes(current?.type) && current.expiresAt > now)) return;

@@ -226,3 +226,7 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   ceremony ID. The live target can change. In each of three windows the
   crown must reach the replacement avatar before delivery finishes, with
   one role prompt and one crown afterward. Verified in all three engines.
+
+- **Expired ceremony** — If every viewer left before cleanup, the next
+  Pass the Crown action clears the expired record atomically. Live
+  ceremonies still block selection. Verified with three windows per engine.

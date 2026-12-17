@@ -430,3 +430,23 @@ test('refresh during crown delivery keeps the crown on the live successor in eve
   await expect(button(alice, 'Reveal Cards')).toBeVisible();
   await onAll(pages, page => expect(page.locator('[data-cm-crown]')).toHaveCount(1));
 });
+
+test('an expired ceremony left in storage cannot block a new crown selection', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host] = pages;
+  // Simulate everyone leaving during an older handover, before cleanup.
+  await host.evaluate(async () => {
+    const { db, ref, set } = await import('./session-firebase.js');
+    const code = new URL(location.href).searchParams.get('room');
+    const old = Date.now() - 120000;
+    await set(ref(db, 'rooms/' + code + '/meta/pmRoulette'), {
+      schemaVersion: 3, ceremonyId: 'old', manual: true, wasCompressed: true,
+      candidateIds: ['former'], winnerId: 'former', outgoingLeaderHadCrown: false,
+      outgoingLeaderIndex: 0, winnerIndex: 0, startedAt: old, expiresAt: old + 30000,
+    });
+  });
+  await pass(host).click();
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(2, { timeout: 1800 }));
+  await host.keyboard.press('Escape');
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(0));
+});
