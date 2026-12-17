@@ -14,6 +14,17 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
   const expiresAt = event?.expiresAt;
   const picking = connected && !busy && expiresAt > Date.now()
     && players[event.owner]?.isLeader && !players[event.owner].disconnected;
+  const target = picking && isCandidate(players[event.target]) ? event.target : null;
+  const chargeAt = target && event.chargeAt;
+  const elapsed = chargeAt ? Math.max(0, Date.now() - chargeAt) : 0;
+  const level = Math.min(4, 1 + Math.floor(elapsed / 1100));
+  // Only the three level changes need a render. Hover itself is a single
+  // shared write, even if the pointer stays on a candidate for a minute.
+  useEffect(() => {
+    if (!chargeAt || level === 4) return;
+    const timer = setTimeout(() => refresh(n => n + 1), Math.max(0, chargeAt + level * 1100 - Date.now() + 10));
+    return () => clearTimeout(timer);
+  }, [chargeAt, level]);
   const act = useCallback(async (action, id) => {
     if (!canControl || !connected) return;
     setError('');
@@ -34,7 +45,8 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
           if (action === 'cancel') delete meta.syncedEvent;
           if (action === 'hover') {
             if (id && !isCandidate(room.players[id])) return;
-            meta.syncedEvent = { ...current, target: id || null };
+            if ((current.target || null) === (id || null)) return;
+            meta.syncedEvent = { ...current, target: id || null, chargeAt: id ? now : null };
           }
         }
         return { ...room, meta };
@@ -53,5 +65,5 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
   useEffect(() => {
     if (picking && canControl && candidates.length === 0) act('cancel');
   }, [picking, canControl, candidates.length, act]);
-  return { candidates, picking, act, error, target: event?.target };
+  return { candidates, picking, act, error, canControl, target, level: target ? level : undefined };
 }

@@ -1,44 +1,36 @@
-import { useLayoutEffect, useRef } from 'react';
-import PlayerFigure from '../PlayerFigure';
+import { useEffect } from 'react';
 
-const calls = ['Pick me!', 'Me! Me!', 'Please!', 'My turn!'];
+const calls = [
+  'I’ll cancel the daily!', 'I brought snacks!', 'No more scope creep!',
+  'I’ll write the tickets!', 'I can tame Jira!', 'I’ll take the blame!',
+  'I read the docs!', 'Free coffee for all!',
+];
+const boosts = ['I feel it...', 'Scope locked!', 'Ready to ship!', 'Sprint power 9001!'];
+
+export function CrownCandidate({ pass, id, name, index }) {
+  const charged = pass.target === id;
+  const label = charged ? boosts[pass.level - 1] : calls[index % calls.length];
+  return <div data-candidate={name} data-charged={charged || undefined}>
+    <span className="crown-call">{label}</span>
+    {pass.canControl && <button className="crown-hit" aria-label={'Crown ' + name}
+      onPointerEnter={() => pass.act('hover', id)}
+      onPointerLeave={() => pass.act('hover')}
+      onFocus={() => pass.act('hover', id)}
+      onBlur={() => pass.act('hover')}
+    />}
+  </div>;
+}
 
 export default function CrownPass({ pass, canControl }) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog ref={ref} className="crown-pass" aria-labelledby="pass-title"
-      onCancel={e => { e.preventDefault(); if (canControl) pass.act('cancel'); }}>
-      <h2 id="pass-title">Pass the Crown</h2>
-      <p>{canControl ? 'Pick the next leader' : 'The leader is choosing a successor'}</p>
-      {canControl && <button className="pass-button pass-cancel" onClick={() => pass.act('cancel')}>Cancel</button>}
-      <div className="crown-contenders">
-        {pass.candidates.map(([id, player], i) => {
-          const charged = pass.target === id;
-          const Tag = canControl ? 'button' : 'div';
-          const controls = canControl ? {
-            'aria-label': 'Crown ' + player.name,
-            onPointerEnter: () => pass.act('hover', id),
-            onPointerLeave: () => pass.act('hover'),
-            onFocus: () => pass.act('hover', id),
-            onBlur: () => pass.act('hover'),
-          } : {};
-          return <Tag key={id} {...controls} className="crown-candidate"
-            data-candidate={player.name} data-charged={charged || undefined} style={{ '--offset': -i * 170 + 'ms' }}>
-            <span className="crown-call">{charged ? 'POWER UP!' : calls[i % calls.length]}</span>
-            <div className="crown-aura">
-              {charged && <><i/><i/><i/></>}
-              <PlayerFigure name={player.name} pose={charged ? 'hips' : 'volunteer'} />
-            </div>
-            <span className="crown-tag">{player.name}</span>
-          </Tag>;
-        })}
-      </div>
-      {pass.error && <p role="alert">{pass.error}</p>}
-    </dialog>
-  );
+  const { act } = pass;
+  useEffect(() => {
+    if (!canControl) return;
+    const escape = e => { if (e.key === 'Escape') act('cancel'); };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [act, canControl]);
+  return <div data-phase-bar className="pass-instructions">
+    <span role="status">{canControl ? 'Pick the next leader' : 'The leader is choosing a successor'}</span>
+    {canControl && <button className="pass-button" onClick={() => act('cancel')}>Cancel</button>}
+  </div>;
 }

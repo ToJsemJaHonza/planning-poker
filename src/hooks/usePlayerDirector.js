@@ -131,6 +131,7 @@ function slotCenter(index, count, vw) {
  * the canonical `crownOwnership` object; we don't mirror it into characters.
  */
 export function usePlayerDirector({
+  selecting = false,
   stage,
   players,
   pmRoulette = null,
@@ -220,7 +221,7 @@ export function usePlayerDirector({
         const alreadyWalkedIn = hasWalkedInThisSession(roomCode, charId);
         const joinedAt = typeof data.joinedAt === 'number' ? data.joinedAt : 0;
         const age = Date.now() - joinedAt;
-        const isFreshJoin = !data.previousId && motionMode !== 'reduced' && !alreadyWalkedIn
+        const isFreshJoin = !selecting && !data.previousId && motionMode !== 'reduced' && !alreadyWalkedIn
           && joinedAt > 0 && age >= 0 && age <= JOIN_WINDOW_MS;
         const startX = isFreshJoin ? offscreenX(dir, vw) : target.x;
         stage.add({
@@ -296,8 +297,8 @@ export function usePlayerDirector({
       if (distance > 0.1) {
         const action = char.action || char.queue.find(a => a.type === 'walkTo');
         const aiming = action?.type === 'walkTo' && Math.abs(action.x - target.x) < 0.1 && Math.abs(action.y - target.y) < 0.1;
-        if (!aiming) {
-          const duration = Math.max(RESHUFFLE_MS, Math.min(3000, Math.round(distance * SPEED_MS_PER_PX)));
+        if (!aiming || (selecting && action.duration > 380)) {
+          const duration = selecting ? 380 : Math.max(RESHUFFLE_MS, Math.min(3000, Math.round(distance * SPEED_MS_PER_PX)));
           char.interrupt();
           char.walkTo({ x: target.x, y: target.y, duration });
         }
@@ -305,7 +306,7 @@ export function usePlayerDirector({
     }
 
     knownIdsRef.current = currentSet;
-  }, [liveIds, sortedPlayers, pmRoulette?.outgoingLeaderId, indexById, stage, hiddenPlayers, vw, layoutVersion, motionMode, roomCode]);
+  }, [liveIds, sortedPlayers, pmRoulette?.outgoingLeaderId, indexById, stage, hiddenPlayers, vw, layoutVersion, motionMode, roomCode, selecting]);
 
   // ── Outgoing-leader walk-off (post-ceremony) ─────────────────────────────
   //

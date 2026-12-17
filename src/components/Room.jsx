@@ -325,7 +325,9 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
 
   return (
     <TaskMagic taskList={taskList}>
-    <div data-room style={{ ...styles.container, paddingBottom }}>
+    <div data-room data-picking={pass.picking || undefined} data-power-level={pass.level}
+      data-chosen={pass.target === playerId || undefined} style={{ ...styles.container, paddingBottom }}>
+      {pass.target === playerId && <div aria-hidden="true" data-power-edges><i/><i/></div>}
       {!connected && (
         <div role="status" style={styles.reconnectBanner} data-reconnect-banner>
           {connectionError || 'Reconnecting to Firebase…'}
@@ -336,7 +338,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
       {/* Every animated character (PM now, players + entering cinematics
           in later phases) lives on one persistent stage. No mount/unmount
           at phase boundaries, so no teleport between idle and ceremony. */}
-      <CharacterStage stage={stage} />
+      <CharacterStage stage={stage} pass={pass.picking ? pass : null} />
       {activeEviction && <div role="status" data-session-eviction style={{
         position: 'fixed', top: 20, left: '50%', transform: 'translateX(-50%)',
         zIndex: 230, background: '#263444', color: '#ffe19a', border: '4px solid #d4a853',
@@ -371,20 +373,21 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
         />
       )}
       <TaskSwitchToast notice={taskSwitchNotice} />
-      <PhaseBar
+      {!pass.picking && <PhaseBar
         onPass={canControl && connected && !ceremonyActive && pass.candidates.length
           ? () => pass.act('open') : null}
         phase={phase} splitMode={splitMode}
         votedCount={votedCount} playerCount={playerCount}
         canControl={canControl} allVotedClean={allVotedClean}
         onToggleSplit={toggleSplit} onReveal={handleReveal} onNewRound={handleNewRound}
-      />
+      />}
       {pass.picking && <CrownPass pass={pass} canControl={canControl} />}
-      {!pass.picking && pass.error && <p className="pass-error" role="alert">{pass.error}</p>}
+      {pass.error && <p className="pass-error" role="alert">{pass.error}</p>}
       {phase === 'revealed' && !showResult && <button className="results-open" onClick={() => setShowResult(true)}>Show results</button>}
 
       <div className={shame.isHoldout && shame.stage >= 4 ? 'screen-shake' : ''}>
         <PlayerList
+          pass={pass.picking ? pass : null}
           players={players} phase={phase} currentPlayer={playerId}
           splitMode={splitMode} syncedEvent={syncedEvent}
           fireSyncedEvent={fireSyncedEvent} isLeader={isLeader}

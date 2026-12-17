@@ -70,6 +70,7 @@ export function usePlayerModels({
 
   // ---- Stage director: every player figure lives here now -----------------
   usePlayerDirector({
+    selecting: syncedEvent?.type === 'crownPick' && syncedEvent.expiresAt > Date.now(),
     stage,
     players,
     pmRoulette,

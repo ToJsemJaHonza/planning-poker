@@ -22,28 +22,29 @@
 .crown-pass::backdrop { background: rgba(26,26,46,.76); }
 .crown-pass h2 { font-size: .95rem; margin-bottom: 6px; }
 .crown-pass p { font-size: .6rem; }
-.crown-pass .pass-cancel { margin: 14px auto 0; }
-.crown-contenders { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
-.crown-candidate {
-  display: flex; flex-direction: column; align-items: center; gap: 18px;
-  padding: 10px 4px; background: transparent; color: inherit; border: 0;
-  font: inherit; width: 132px;
+.pass-instructions {
+  display: flex; justify-content: center; align-items: center; flex-wrap: wrap;
+  gap: 12px; min-height: 60px; padding: 12px; font-size: .65rem;
 }
-button.crown-candidate { cursor: pointer; }
-.crown-call, .crown-tag {
-  position: relative; z-index: 1; background: #fffdf6; border: 2px solid #d4a853;
-  padding: 4px 6px; max-width: 100%; overflow-wrap: anywhere;
+[data-picking] [data-task-list-panel], [data-picking] .results-open { display: none; }
+[data-picking] [data-player-grid] { gap: 28px 64px !important; }
+[data-picking] [data-player-id] { position: relative; }
+[data-candidate] { height: 84px; display: flex; justify-content: center; align-items: end; }
+.crown-hit { position: absolute; inset: 0 -18px -8px; z-index: 36; border: 0; background: transparent; cursor: pointer; }
+.crown-call {
+  position: relative; background: #fffdf6; border: 2px solid #2a2a3a;
+  box-shadow: 3px 3px #2a2a3a; padding: 8px 5px; width: 124px;
+  text-align: center; line-height: 1.65; font-size: .54rem; margin-bottom: 12px;
 }
-.crown-call { border-color: #2a2a3a; box-shadow: 3px 3px #2a2a3a; }
 .crown-call::after { content: ''; position: absolute; top: 100%; left: 44%; border: 6px solid transparent; border-top-color: #2a2a3a; }
+[data-charged] .crown-call { background: #f5c542; }
 .crown-aura { position: relative; isolation: isolate; }
-[data-charged] .crown-tag { background: #f5c542; border-color: #b8922e; }
-[data-charged] .crown-aura::before, [data-charged] .crown-aura::after {
+.crown-aura.charging::before, .crown-aura.charging::after {
   content: ''; position: absolute; z-index: -1; inset: -18px -18px -9px;
   background: #f5b52c;
   clip-path: polygon(18% 100%, 8% 82%, 1% 48%, 12% 54%, 12% 20%, 25% 35%, 32% 6%, 44% 17%, 52% 0, 68% 32%, 81% 10%, 83% 45%, 98% 33%, 93% 76%, 82% 100%);
 }
-[data-charged] .crown-aura::after { background: #fff78c; inset: -8px -10px -5px; }
+.crown-aura.charging::after { background: #fff78c; inset: -8px -10px -5px; }
 .crown-aura i {
   position: absolute; left: -20px; top: 36px; width: 5px; height: 5px;
   background: #fff; box-shadow: 5px -5px #3498db, 10px -10px #fff, 92px 20px #3498db, 97px 15px #fff;
@@ -52,8 +53,8 @@ button.crown-candidate { cursor: pointer; }
 .crown-aura i:nth-child(3) { top: 60px; left: -14px; }
 @media (prefers-reduced-motion: no-preference) {
   .crown-aura { animation: volunteer 820ms steps(5) var(--offset) infinite; }
-  [data-charged] .crown-aura { animation: power-up 160ms steps(2) infinite; }
-  [data-charged] .crown-aura::before { animation: aura-rise 420ms steps(4) infinite alternate; }
+  .crown-aura.charging { animation: power-up 160ms steps(2) infinite; }
+  .crown-aura.charging::before { animation: aura-rise 420ms steps(4) infinite alternate; }
   .crown-aura i { animation: aura-spark 680ms steps(7) infinite; }
   .crown-aura i:nth-child(2) { animation-delay: -220ms; }
   .crown-aura i:nth-child(3) { animation-delay: -440ms; }
@@ -62,3 +63,41 @@ button.crown-candidate { cursor: pointer; }
 @keyframes power-up { 0%, 100% { transform: translateX(-1px); } 50% { transform: translateX(1px); } }
 @keyframes aura-rise { to { transform: translateY(-4px) scaleX(1.09); } }
 @keyframes aura-spark { from { transform: translateY(12px); } to { transform: translateY(-28px); opacity: 0; } }
+
+[data-power-level="1"] { --power: 1; --rumble: 0.5px; }
+[data-power-level="2"] { --power: 2; --rumble: 1px; }
+[data-power-level="3"] { --power: 3; --rumble: 2px; }
+[data-power-level="4"] { --power: 4; --rumble: 3px; }
+.crown-aura.charging::before, .crown-aura.charging::after {
+  scale: calc(.68 + var(--power) * .13) calc(.74 + var(--power) * .09);
+  transform-origin: center bottom;
+  transition: scale 400ms ease-out;
+}
+.crown-aura.charging i:nth-child(2) { opacity: calc(var(--power) - 1); }
+.crown-aura.charging i:nth-child(3) { opacity: calc(var(--power) - 2); }
+[data-power-edges] { position: fixed; inset: 0; z-index: 85; overflow: hidden; pointer-events: none; }
+[data-power-edges] i {
+  position: absolute; top: -12%; height: 128%; width: min(calc(var(--power) * 2.5vw), 134px);
+  background: linear-gradient(90deg, #fffdf6, #fff78c 28%, #f5b52c 64%, #d4a853);
+  opacity: calc(.3 + var(--power) * .13);
+  clip-path: polygon(0 0, 68% 0, 30% 11%, 86% 6%, 34% 23%, 60% 19%, 24% 37%, 94% 28%, 42% 42%, 65% 39%, 20% 58%, 78% 50%, 44% 64%, 100% 57%, 24% 80%, 68% 73%, 34% 91%, 75% 88%, 44% 100%, 0 100%);
+  transition: width 450ms ease-out, opacity 450ms;
+}
+[data-power-edges] i:first-child { left: 0; }
+[data-power-edges] i:last-child { right: 0; scale: -1 1; animation-delay: -270ms; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-chosen] :is([data-room-header], [data-phase-bar], [data-task-bar], [data-player-grid], [data-character-id], [data-cm-crown]) {
+    animation: crown-shake 320ms steps(2) infinite;
+  }
+  [data-power-edges] i { animation: edge-surge 720ms steps(8) alternate infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crown-aura.charging::before, .crown-aura.charging::after, [data-power-edges] i { transition: none; }
+}
+@keyframes edge-surge { to { transform: translate(-12%, -8%); } }
+@keyframes crown-shake {
+  0%, 100% { translate: 0 0; }
+  25% { translate: var(--rumble) calc(-1 * var(--rumble)); }
+  50% { translate: calc(-1 * var(--rumble)) 0; }
+  75% { translate: var(--rumble) var(--rumble); }
+}

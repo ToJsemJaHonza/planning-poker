@@ -178,3 +178,10 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   highlighted player. Hover or keyboard focus charges a candidate, leaving
   clears the effect. Escape or Cancel dismisses it. Verified the screenshot
   and tested three windows across all engines.
+
+- **Selection stays on the board** — Keep the real stage sprites, name
+  tags and grid. The vote space shows pitches and Tasks yields the floor
+  temporarily. No candidate dialog. The shared target and chargeAt timestamp
+  drive four levels spaced 1.1 s apart. Only the target gets edge energy and
+  shake. Reduced motion keeps static cues. Tested all engines with three
+  windows, including immediate exit, focus and cancellation.

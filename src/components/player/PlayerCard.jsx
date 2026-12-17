@@ -1,4 +1,5 @@
 import { SingleCard, SplitCards } from './VotingCards';
+import { CrownCandidate } from '../room/CrownPass';
 import StressMeter from '../shame/StressMeter';
 import { pixel } from '../room/styles';
 import { SPRITE_W, SPRITE_H } from '../../engine/characterLayout';
@@ -78,7 +79,9 @@ export default function PlayerCard(props) {
       data-player-id={id}
     >
       {/* Voting cards — only for real players, not synthetic leader */}
-      {!isSyntheticLeader && (
+      {props.pass && !data.isLeader && !data.disconnected
+        ? <CrownCandidate pass={props.pass} id={id} name={displayName} index={playerIndex} />
+        : !isSyntheticLeader && (
         splitMode
           ? <SplitCards data={data} phase={phase} playerIndex={playerIndex} />
           : <SingleCard data={data} phase={phase} playerIndex={playerIndex} />
@@ -86,7 +89,7 @@ export default function PlayerCard(props) {
 
       <div style={{ position: 'relative' }}>
         {figureSlot}
-        {isSpeaking && <div style={styles.devBubble}>{speakingText}</div>}
+        {isSpeaking && !props.pass && <div style={styles.devBubble}>{speakingText}</div>}
       </div>
 
       <div

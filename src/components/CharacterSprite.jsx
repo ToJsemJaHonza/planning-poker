@@ -54,7 +54,7 @@ function toPmModel(character) {
   };
 }
 
-export default function CharacterSprite({ character }) {
+export default function CharacterSprite({ character, volunteer = -1, charged }) {
   const { position, zIndex, hidden, sprite } = character;
   const x = position.x - SPRITE_W / 2;
   const y = position.y - SPRITE_H / 2;
@@ -105,14 +105,17 @@ export default function CharacterSprite({ character }) {
             transformOrigin: 'center center',
           }}
         >
-          <div className={character.className || undefined}>
+          <div className={volunteer < 0 ? character.className || undefined : charged ? 'crown-aura charging' : 'crown-aura'}
+            style={volunteer < 0 ? undefined : { '--offset': -volunteer * 170 + 'ms' }}>
+            {charged && <><i/><i/><i/></>}
             <div data-pixel-gait>
             <PlayerFigure
               name={character.name || 'anon'}
-              walkFrame={character.walkFrame}
-              pose={character.pose === 'walk1' || character.pose === 'walk2' ? null : character.pose}
-              fukEyes={!!character.fukEyes}
-              stressStage={character.stressStage || 0}
+              walkFrame={volunteer >= 0 ? null : character.walkFrame}
+              pose={volunteer >= 0 ? (charged ? 'hips' : 'volunteer')
+                : character.pose === 'walk1' || character.pose === 'walk2' ? null : character.pose}
+              fukEyes={volunteer < 0 && !!character.fukEyes}
+              stressStage={volunteer < 0 ? character.stressStage || 0 : 0}
             />
             </div>
           </div>
