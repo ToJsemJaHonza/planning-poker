@@ -283,6 +283,7 @@ describe('useRoom', () => {
       const staleNow = Date.now();
       store.rooms.ROOMSTALE.meta = {
         ...store.rooms.ROOMSTALE.meta,
+        task: 'After the train',
         syncedEvent: {
           type: 'train',
           playerId: 'richard-id',
@@ -292,10 +293,13 @@ describe('useRoom', () => {
           expiresAt: staleNow - 16000,
         },
       };
-      __mock.setStore(store);
+      act(() => { __mock.setStore(store); });
 
-      // Confirm Alice sees the stale event before takeover
-      await waitFor(() => expect(alice.result.current.syncedEvent?.type).toBe('train'));
+      // Confirm delivery of this snapshot. Renderers must never replay
+      // a stale event, even when the owner left before clearing the slot.
+      await waitFor(() => expect(alice.result.current.task).toBe('After the train'));
+      expect(__mock.getStore().rooms.ROOMSTALE.meta.syncedEvent.type).toBe('train');
+      expect(alice.result.current.syncedEvent).toBeNull();
 
       // PM disconnects → ceremony fires (stale event does not block it)
       act(() => { __mock.removePlayer('ROOMSTALE', 'pm-id'); });

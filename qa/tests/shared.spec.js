@@ -134,8 +134,12 @@ test('browser back leaves the room and forward restores the same vote', async ({
 test('leader departure starts a single election even while players vote', async ({ context }) => {
   const [host, alice, bob] = await desktop(context);
   const remaining = [alice, bob];
+  // The departed producer may have missed cleanup. Even a train whose
+  // natural animation would still be running must respect its shorter TTL.
+  await scene(host, 'train', 2000, 'Alice', 1000);
   await host.goBack();
   await expect(button(host, 'Create Room')).toBeVisible();
+  await onAll(remaining, page => expect(page.locator('[data-train-motion]')).toHaveCount(0));
   const started = Date.now();
   // Keep the roster busy through the original 10 s reconnect grace.
   for (const card of ['3', '5', '8', '13', '21']) {

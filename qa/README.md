@@ -83,8 +83,9 @@ connection-order fix.
 
 ### Local fixture limitations
 
-The QA fixture does **not** connect to a production room or test live Firebase
-security rules/network delivery, and separate QA tabs have separate databases.
+The QA fixture uses local data. Production Firebase rules and network delivery
+are outside this suite. Tabs are independent by default. Use `?app&shared`
+for a shared local database across tabs in one browser context.
 The existing hook integration suite tests database operations using the same
 adapter. WebKit is an engine-level compatibility check, not a claim of testing
 every Safari/iPhone version or GPU. Smoothness assertions catch discontinuities;
@@ -155,7 +156,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
 - **Election under load** — Five vote changes previously postponed
   succession past the reconnect grace. The earliest connected eligible
   player waits 10 seconds, rechecks presence, and defers until any blocking
-  scene finishes. In all three engines the two remaining windows saw the
+  scene finishes. An expired train must stay hidden even when the previous
+  leader failed to clear its record. In all three engines the two remaining windows saw the
   same winner, one crown each, one controller overall and the last vote.
 
 - **Split voting** — Switching off immediately must cancel SPECIAL ROUND
@@ -215,3 +217,7 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   the passenger hidden. The stage must already own the sprite at the first
   timeline tick. Continue the remaining easing curve from elapsed time.
   Both late-entry scenes passed in three windows in all three engines.
+
+- **Animal gait** — Sample the next foot pose on animation frames.
+  A polling interval that spans both poses can miss a whole stride.
+  Both sprites must step and travel with CSS animations disabled.

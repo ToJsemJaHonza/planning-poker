@@ -68,8 +68,13 @@ test('pixel events: mobile special round fits and animals keep stepping with CSS
     await controls(page);
     const body = page.locator('[data-runner-frame]');
     await expect(body).toBeAttached();
+    // Both sprites alternate two frames. Observe every animation frame so
+    // a polling interval cannot repeatedly sample the same foot forward.
     const frame = await body.getAttribute('data-runner-frame');
-    await expect.poll(() => body.getAttribute('data-runner-frame')).not.toBe(frame);
+    expect(['0', '1']).toContain(frame);
+    await page.waitForFunction(next =>
+      document.querySelector('[data-runner-frame]')?.dataset.runnerFrame === next,
+    frame === '0' ? '1' : '0', { polling: 'raf', timeout: 1500 });
     await expect.poll(() => page.locator('[data-pixel-runner]').evaluate(el => el.getBoundingClientRect().x)).toBeGreaterThan(60);
     if (animal === 'Sheep') {
       const bubble = await page.locator('.sheep-text').boundingBox();
