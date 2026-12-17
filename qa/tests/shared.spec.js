@@ -440,7 +440,7 @@ test('an expired ceremony left in storage cannot block a new crown selection', a
     const code = new URL(location.href).searchParams.get('room');
     const old = Date.now() - 120000;
     await set(ref(db, 'rooms/' + code + '/meta/pmRoulette'), {
-      schemaVersion: 3, ceremonyId: 'old', manual: true, wasCompressed: true,
+      schemaVersion: 4, ceremonyId: 'old', manual: true, wasCompressed: true,
       candidateIds: ['former'], winnerId: 'former', outgoingLeaderHadCrown: false,
       outgoingLeaderIndex: 0, winnerIndex: 0, startedAt: old, expiresAt: old + 30000,
     });
