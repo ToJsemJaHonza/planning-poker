@@ -6,7 +6,7 @@ const onAll = (pages, run) => Promise.all(pages.map(run));
 async function profileWindow(context, profile) {
   const page = await context.newPage();
   page.on('pageerror', error => { throw error; });
-  // Web Locks and the fixture database are shared. Namespace just the two
+  // The IndexedDB fixture is shared. Namespace just the two
   // profile preferences so different windows represent different devices.
   await page.addInitScript(id => {
     for (const method of ['getItem', 'setItem', 'removeItem']) {

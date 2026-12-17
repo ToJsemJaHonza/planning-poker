@@ -123,8 +123,9 @@ against an isolated worktree without reusing another branch's local server.
 ## Multi-window regression checks
 
 Run `npm run test:browser -- qa/tests/shared.spec.js`. Each scenario runs
-concurrent Playwright pages on one origin using `?app&shared`. Web Locks
-serialize the local test database. Only the name and device preferences are
+concurrent Playwright pages on one origin using `?app&shared`. IndexedDB
+transactions serialize fixture writes across browser processes. BroadcastChannel
+notifies peers after commit. Only the name and device preferences are
 namespaced per profile. Reusing the profile exercises duplicate tabs. These
 checks cover UI and shared state, without real network latency or automatic
 server disconnects. The ordinary single-page fixture stays isolated.
@@ -230,3 +231,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
 - **Expired ceremony** — If every viewer left before cleanup, the next
   Pass the Crown action clears the expired record atomically. Live
   ceremonies still block selection. Verified with three windows per engine.
+
+- **Simultaneous joins** — Two WebKit checks on Linux lost a player at
+  setup when sharing a localStorage snapshot. Keep the joins concurrent.
+  Read and write each fixture snapshot in one IndexedDB transaction,
+  then notify peers. Recheck refresh, split votes and mixed motion together.
