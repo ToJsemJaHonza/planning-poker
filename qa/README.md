@@ -162,3 +162,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   across all windows, without clearing another cinematic. Switching back
   on starts one fresh intro. All engines passed the three-window test
   including concurrent FE/BE votes, numeric medians, an abstention and reset.
+
+- **Mixed motion preferences** — Reduced motion used to terminate the shared
+  ceremony at 1.5 s. Only that viewer should settle early. Promotion and cleanup
+  follow room timing. A second window must reach spinning and crownDelivery.
+  Both windows finished with a single crown in all three engines.

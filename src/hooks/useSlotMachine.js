@@ -26,7 +26,6 @@ import { useAnimationLoop } from '../engine/useAnimationLoop';
 
 
 const SKIP_AFTER_MS = 2000;
-const DRIFT_TOLERANCE_MS = 500;
 
 // ---------------------------------------------------------------------------
 // The hook
@@ -88,6 +87,7 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
       ceremony,
       reelOrders,
       table,
+      roomTable: phaseTableFor({ wasCompressed: !!ceremony.wasCompressed, reducedMotion: false }),
       reducedMotion,
       winnerIndexInReel2,
       nearMissIndexInReel2,
@@ -102,46 +102,18 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ceremony?.ceremonyId]);
 
-  // Check for stale ceremony — jump to done if too late to play.
-  const staleChecked = useRef(false);
-  useEffect(() => {
-    staleChecked.current = false;
-  }, [ceremony?.ceremonyId]);
-
-  useEffect(() => {
-    if (!ceremony || staleChecked.current) return;
-    staleChecked.current = true;
-
-    const table = phaseTableFor({
-      wasCompressed: !!ceremony.wasCompressed,
-      reducedMotion: typeof window !== 'undefined'
-        && typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    });
-    const totalDuration = totalDurationFor(table);
-    const clientElapsedAtObservation = Date.now() - (ceremony.startedAt || Date.now());
-
-    if (clientElapsedAtObservation > totalDuration + DRIFT_TOLERANCE_MS) {
-      setPhaseState({ ...IDLE_STATE, phase: 'done' });
-      if (!completedRef.current) {
-        completedRef.current = true;
-        Promise.resolve().then(() => onCeremonyCompleteRef.current?.());
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ceremony?.ceremonyId]);
-
   // The animation tick — called every frame by useAnimationLoop.
   const ceremonyTick = useCallback((rawElapsed) => {
     const ctx = contextRef.current;
     if (!ctx || !ceremony) return;
 
     const elapsed = rawElapsed + skipOffsetRef.current;
-    const { table } = ctx;
+    // The local animation may finish early. Shared writes follow the
+    // full room timeline, including on the synchronous late-join tick.
+    const row = currentPhaseRow(ctx.roomTable, elapsed);
 
     // Fire leader-promote at crownDelivery t=1500ms.
     if (!promotedRef.current) {
-      const row = currentPhaseRow(table, elapsed);
       if (row.phase === 'crownDelivery') {
         const phaseEl = elapsed - row.startAt;
         if (phaseEl >= 1500) {
@@ -158,6 +130,12 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
       }
     }
 
+    if (row.phase === 'done' && !completedRef.current) {
+      completedRef.current = true;
+      onCeremonyCompleteRef.current?.();
+    }
+    if (ctx.localDone) return;
+
     // Inject live players on each tick so crown removal/delivery resolve
     // positions from the current grid, not the frozen ceremony snapshot.
     ctx.players = playersRef.current;
@@ -170,12 +148,7 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
     const nextState = computePhaseState(elapsed, ceremony, ctx);
     setPhaseState((prev) => (shallowEqual(prev, nextState) ? prev : nextState));
 
-    if (nextState.phase === 'done' && !completedRef.current) {
-      completedRef.current = true;
-      try { onCeremonyCompleteRef.current?.(); } catch (err) {
-        console.error('[useSlotMachine] ceremony complete callback failed', err);
-      }
-    }
+    ctx.localDone = nextState.phase === 'done';
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ceremony?.ceremonyId]);
 
@@ -195,7 +168,7 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
     if (!ceremony) return;
 
     const table = contextRef.current?.table;
-    if (!table) return;
+    if (!table || contextRef.current.reducedMotion) return;
     const totalDuration = totalDurationFor(table);
 
     const onKeyDown = (e) => {

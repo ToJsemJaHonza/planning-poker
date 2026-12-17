@@ -184,3 +184,17 @@ test('split splash follows quick mode changes in all windows and votes reset tog
   await button(host.getByRole('dialog'), 'New Round').click();
   await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)'));
 });
+
+test('reduced motion in one window lets the other window finish the full election', async ({ context }) => {
+  const [host, alice, bob] = await desktop(context);
+  await alice.emulateMedia({ reducedMotion: 'reduce' });
+  await host.goBack();
+  const stage = page => page.locator('[data-cm-stage]');
+  await onAll([alice, bob], page => expect(stage(page)).toBeVisible({ timeout: 13000 }));
+  await expect(stage(alice)).toHaveCount(0, { timeout: 3500 });
+  await expect(alice.locator('[data-cm-crown]')).toHaveCount(1);
+  await expect(stage(bob)).toHaveAttribute('data-cm-phase', 'spinning', { timeout: 6200 });
+  await expect(stage(bob)).toHaveAttribute('data-cm-phase', 'crownDelivery', { timeout: 13500 });
+  await expect(stage(bob)).toHaveCount(0);
+  await onAll([alice, bob], page => expect(page.locator('[data-cm-crown]')).toHaveCount(1));
+});
