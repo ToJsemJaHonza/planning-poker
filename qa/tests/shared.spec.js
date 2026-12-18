@@ -878,3 +878,31 @@ test('crown lighting follows the shared fade on each rendered frame', async ({ c
     expect(sample.maxLag).toBeLessThan(0.005);
   });
 });
+
+test('leaving during crown selection releases the target even when the leader returns', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await button(bob, '8').click();
+  await pass(host).click();
+  await nominee(host, 'Alice').hover();
+  await expect(alice.locator('[data-chosen]')).toBeVisible();
+  await host.goBack();
+  await expect(button(host, 'Create Room')).toBeVisible();
+  await onAll([alice, bob], page => expect(page.locator('[data-candidate], [data-chosen]')).toHaveCount(0));
+  await expect.poll(() => alice.evaluate(async () => {
+    const { db, ref, get } = await import('./session-firebase.js');
+    const code = new URL(location.href).searchParams.get('room');
+    return (await get(ref(db, 'rooms/' + code + '/meta/syncedEvent'))).val()?.type;
+  })).not.toBe('crownPick');
+  await host.mouse.move(10, 10);
+  await host.goForward();
+  await expect(host.locator('[data-room-title]')).toBeVisible();
+  await expect(pass(host)).toBeEnabled({ timeout: 2500 });
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-candidate], [data-chosen], .charging')).toHaveCount(0);
+    await expect(page.locator('[data-phase-label]')).toHaveText('Voting (1/2)');
+  });
+  await pass(host).click();
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(2));
+  await expect(alice.locator('[data-chosen]')).toHaveCount(0);
+});

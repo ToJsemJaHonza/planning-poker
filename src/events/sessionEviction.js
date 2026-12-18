@@ -21,6 +21,14 @@ export function claimSession(room, { playerId, playerName, role, deviceId, previ
   const existing = players[playerId];
   if (existing?.name) {
     players[playerId] = { ...existing, disconnected: false };
+    // The pointer that started the selection is gone. A quick reconnect
+    // can beat the remaining clients' cleanup of the interrupted pick.
+    const event = room.meta?.syncedEvent;
+    if (event?.type === 'crownPick' && event.owner === playerId) {
+      const meta = { ...room.meta };
+      delete meta.syncedEvent;
+      return { ...room, players, meta };
+    }
     return { ...room, players };
   }
   if (previousPlayerId && players[previousPlayerId]?.replacedBy) return;

@@ -16,6 +16,21 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
     .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
     .map(([id], index) => [id, index])), [players]);
   const expiresAt = event?.expiresAt;
+  // A socket disconnect only marks the seat offline. Let one remaining
+  // player release the scene, without cancelling a later pick or delivery.
+  const abandoned = connected && event && players[event.owner]?.disconnected
+    && candidates.get(playerId) === 0;
+  useEffect(() => {
+    if (!abandoned) return;
+    runTransaction(ref(db, `rooms/${roomCode}`), room => {
+      const current = room?.meta?.syncedEvent;
+      if (current?.type !== 'crownPick' || current.startedAt !== event.startedAt
+        || current.owner !== event.owner || !room.players?.[current.owner]?.disconnected) return;
+      const meta = { ...room.meta };
+      delete meta.syncedEvent;
+      return { ...room, meta };
+    }, { applyLocally: false }).catch(() => { /* Reconnect and TTL also clear the pick. */ });
+  }, [abandoned, roomCode, event?.owner, event?.startedAt]);
   const picking = connected && !busy && expiresAt > Date.now()
     && players[event.owner]?.isLeader && !players[event.owner].disconnected;
   const target = picking && isCandidate(players[event.target]) ? event.target : null;

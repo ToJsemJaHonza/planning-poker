@@ -330,3 +330,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   to trail the clock by 0.076 in Chromium. Passed in all three engines.
   Keep each viewer's own scroll position even when the recipient stands
   below the fold. The ceremony must never pan or zoom another window.
+
+- **Interrupted selection** — Navigate Back while the leader points at a
+  player. The first remaining candidate releases the abandoned pick after
+  checking its owner, timestamp and presence. Forward must preserve votes
+  and leadership, with no pending charge. A quick reconnect also clears
+  the owner's stale pick. Already confirmed deliveries continue normally.

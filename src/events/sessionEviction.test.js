@@ -11,6 +11,14 @@ const claim = (current, extra = {}) => claimSession(current, {
 });
 
 describe('atomic session claim', () => {
+  it('clears only the returning leader’s interrupted selection', () => {
+    const original = room();
+    original.players.old.disconnected = true;
+    original.meta.syncedEvent = { type: 'crownPick', owner: 'old', target: 'other' };
+    expect(claim(original, { playerId: 'old' }).meta.syncedEvent).toBeUndefined();
+    original.meta.syncedEvent.owner = 'other';
+    expect(claim(original, { playerId: 'old' }).meta.syncedEvent).toEqual(original.meta.syncedEvent);
+  });
   it('preserves all selected cards, role, leadership and join order from the live record', () => {
     expect(claim(room()).players.new).toMatchObject({
       vote: '13', voteFe: '?', voteBe: '☕', joinedAt: 10, role: 'player', isLeader: true,
