@@ -336,3 +336,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   checking its owner, timestamp and presence. Forward must preserve votes
   and leadership, with no pending charge. A quick reconnect also clears
   the owner's stale pick. Already confirmed deliveries continue normally.
+
+- **Bystander refresh** — Keep keyboard focus on Alice, refresh Bob's window
+  at charge level two and check the same target reaches level four in every
+  window. Only Alice feels the shake. A refreshed target loses its old charge.
+  A takeover by another tab still supersedes selection with its own scene.

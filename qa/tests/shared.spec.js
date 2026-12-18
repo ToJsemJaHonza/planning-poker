@@ -906,3 +906,22 @@ test('leaving during crown selection releases the target even when the leader re
   await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(2));
   await expect(alice.locator('[data-chosen]')).toHaveCount(0);
 });
+
+test('refreshing a bystander keeps the live crown selection and charge', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await pass(host).click();
+  await nominee(host, 'Alice').focus();
+  await expect(alice.locator('[data-power-level]')).toHaveAttribute('data-power-level', '2');
+  await bob.reload();
+  await expect(bob.locator('[data-room-title]')).toBeVisible();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-candidate]')).toHaveCount(2, { timeout: 2400 });
+    await expect(page.locator('[data-charged]')).toHaveAttribute('data-candidate', 'Alice');
+    await expect(page.locator('[data-power-level]')).toHaveAttribute('data-power-level', '4');
+  });
+  await expect(alice.locator('[data-chosen]')).toBeVisible();
+  await expect(bob.locator('[data-chosen]')).toHaveCount(0);
+  await host.keyboard.press('Escape');
+  await onAll(pages, page => expect(page.locator('[data-charged], [data-chosen]')).toHaveCount(0));
+});

@@ -51,7 +51,13 @@ export function claimSession(room, { playerId, playerName, role, deviceId, previ
     if (meta.pmRoulette?.manual && meta.pmRoulette.outgoingLeaderId === oldId) {
       meta.pmRoulette = { ...meta.pmRoulette, outgoingLeaderId: playerId };
     }
-    if (meta.syncedEvent?.type === 'crownPick') delete meta.syncedEvent;
+    const pick = meta.syncedEvent;
+    if (pick?.type === 'crownPick') {
+      // A takeover starts its own scene. A normal bystander reload must
+      // leave the leader's selection and the live target's clock intact.
+      if (oldId !== previousPlayerId || pick.owner === oldId) delete meta.syncedEvent;
+      else if (pick.target === oldId) meta.syncedEvent = { ...pick, target: null, chargeAt: null };
+    }
     // Reload is a continuation; an additional tab is a takeover, even if the
     // old connection is temporarily offline. Both preserve all vote columns.
     if (oldId !== previousPlayerId) {
