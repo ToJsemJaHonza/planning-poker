@@ -341,3 +341,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   at charge level two and check the same target reaches level four in every
   window. Only Alice feels the shake. A refreshed target loses its old charge.
   A takeover by another tab still supersedes selection with its own scene.
+
+- **Simultaneous joins** — Set identical joinedAt values for two players,
+  hover Alice and refresh Bob. Seat order, charged sprite and local shake
+  must stay consistent in all three windows. Use the stable device ID as a
+  tie-breaker in the grid, election and animation position calculations.
+  The pointer and keyboard reload cases passed twice in each browser.

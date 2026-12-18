@@ -23,6 +23,8 @@
 // Constants
 // ---------------------------------------------------------------------------
 
+import { compareSeats } from '../engine/visibleRoster';
+
 export const CEREMONY_TTL_MS = 30000;
 export const CEREMONY_STALE_GRACE_MS = 2000;
 export const SCHEMA_VERSION = 4;
@@ -298,7 +300,7 @@ export function rollFlourish(rand = Math.random) {
 export function nonPmCandidatesSorted(players) {
   return Object.entries(players)
     .filter(([, p]) => p && p.role !== 'pm' && p.role !== 'pmNext' && !p.disconnected && !p.replacedBy)
-    .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+    .sort(compareSeats);
 }
 
 // ---------------------------------------------------------------------------

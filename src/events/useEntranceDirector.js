@@ -25,6 +25,7 @@
  */
 
 import { useMemo, useRef } from 'react';
+import { compareSeats } from '../engine/visibleRoster';
 import { computePlayerGridPosition } from '../engine/gridPosition';
 import { getGroundY, SPRITE_H } from '../engine/characterLayout';
 import { getMotionMode } from '../engine/motionProbe';
@@ -74,7 +75,7 @@ export function useEntranceDirector({ stage, players, markArrived }) {
       if (!target) {
         const sorted = Object.entries(playersRef.current || {})
           .filter(([, d]) => d.role !== 'pm')
-          .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+          .sort(compareSeats);
         const idx = sorted.findIndex(([id]) => id === playerId);
         const count = sorted.length || 1;
         target = computePlayerGridPosition(idx >= 0 ? idx : 0, count, vw);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { db, ref, runTransaction } from '../firebase';
 import { pendingEvictions } from '../events/sessionEviction';
+import { compareSeats } from '../engine/visibleRoster';
 import { buildCeremonyPayload, isStalePayload } from '../events/slotMachine';
 
 const isCandidate = player => player && !player.isLeader && !player.disconnected
@@ -13,7 +14,7 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
   // Cards and animated figures share eligibility and stagger order.
   const candidates = useMemo(() => new Map(Object.entries(players)
     .filter(([, p]) => isCandidate(p))
-    .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
+    .sort(compareSeats)
     .map(([id], index) => [id, index])), [players]);
   const expiresAt = event?.expiresAt;
   // A socket disconnect only marks the seat offline. Let one remaining

@@ -925,3 +925,32 @@ test('refreshing a bystander keeps the live crown selection and charge', async (
   await host.keyboard.press('Escape');
   await onAll(pages, page => expect(page.locator('[data-charged], [data-chosen]')).toHaveCount(0));
 });
+
+test('simultaneous arrivals keep their seats under a stationary pointer on reload', async ({ context }) => {
+  const pages = await onAll(['Host', 'Alice', 'Bob'], name => lobby(context, name));
+  const [host, alice, bob] = pages;
+  const code = await create(host);
+  await join(bob, code);
+  await join(alice, code);
+  await host.evaluate(async code => {
+    const { db, ref, get, update } = await import('./session-firebase.js');
+    const seats = ref(db, 'rooms/' + code + '/players');
+    const players = (await get(seats)).val();
+    const now = Date.now();
+    await update(seats, Object.fromEntries(Object.entries(players)
+      .map(([id, p]) => [id, { ...p, joinedAt: now }])));
+  }, code);
+  await pass(host).click();
+  const order = page => page.locator('[data-candidate]').evaluateAll(nodes => nodes.map(n => n.dataset.candidate));
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(2));
+  const initial = await order(host);
+  await nominee(host, 'Alice').hover();
+  await expect(alice.locator('[data-chosen]')).toBeVisible();
+  await bob.reload();
+  await expect(bob.locator('[data-candidate]')).toHaveCount(2);
+  await onAll(pages, async page => {
+    expect(await order(page)).toEqual(initial);
+    await expect(page.locator('[data-charged]')).toHaveAttribute('data-candidate', 'Alice');
+  });
+  await expect(alice.locator('[data-chosen]')).toBeVisible();
+});

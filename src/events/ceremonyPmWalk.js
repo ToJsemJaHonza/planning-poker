@@ -11,6 +11,7 @@
  */
 
 import { CEREMONY_WALK_FRAME_MS } from '../engine/animation';
+import { compareSeats } from '../engine/visibleRoster';
 import { computePmWalkPosition, computePlayerGridPosition } from '../engine/gridPosition';
 import { FAREWELL_PHRASES, CROWNING_BUBBLES } from '../events/slotMachine';
 
@@ -46,7 +47,7 @@ export function buildLivePlayers(ceremony, context, { injectWinner = false } = {
   }
   const liveSorted = Object.entries(livePlayers)
     .filter(([, d]) => d.role !== 'pm')
-    .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+    .sort(compareSeats);
   return { liveSorted, playerCount: liveSorted.length };
 }
 
