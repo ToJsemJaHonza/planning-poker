@@ -689,3 +689,28 @@ test('the reopen button never flashes over a card flip or a new round', async ({
     expect(await page.evaluate(() => window.reopenFlashes)).toBe(1);
   });
 });
+
+test('restoring motion cannot turn a revealed card face down', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await alice.emulateMedia({ reducedMotion: 'reduce' });
+  await Promise.all([button(alice, '5').click(), button(bob, '8').click()]);
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (2/2)');
+  await button(host, 'Reveal Cards').click();
+  await onAll(pages, async page => {
+    await button(page, 'Close').click();
+    const card = page.getByTestId('player-Bob').locator('.card-flip-container > div');
+    await expect(card).toHaveText('8');
+    await card.evaluate(node => {
+      window.cardFrames = [];
+      new MutationObserver(() => window.cardFrames.push(node.textContent))
+        .observe(node, { childList: true, subtree: true, attributes: true, characterData: true });
+    });
+  });
+  await alice.emulateMedia({ reducedMotion: 'no-preference' });
+  await alice.waitForTimeout(900);
+  await onAll(pages, async page => {
+    expect(await page.evaluate(() => window.cardFrames)).not.toContain('?');
+    await expect(page.getByTestId('player-Bob').locator('.card-flip-container > div')).toHaveText('8');
+  });
+});

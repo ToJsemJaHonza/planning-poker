@@ -293,3 +293,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   Each of three viewers should see exactly one insertion, with none during
   the flip or reset. Keep the dialog until reset completes and ignore
   overlapping round starts. Passed in all engines including split scoring.
+
+- **Motion change after reveal** — Switching reduced motion off after
+  reveal used to paint a question mark in place of a visible 8. Keep
+  a flip settled through preference changes until voting starts again.
+  Watched the card in all three windows and verified all engines.
