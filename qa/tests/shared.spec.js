@@ -844,3 +844,37 @@ test('a former PM-only leader keeps the revealed score but cannot be nominated a
   await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)'));
   await expect(alice.locator('[data-card-picker]')).toHaveCount(0);
 });
+
+test('crown lighting follows the shared fade on each rendered frame', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice] = pages;
+  await onAll(pages, page => page.evaluate(() => {
+    const sample = window.crownLighting = { maxLag: 0, fadeFrames: 0 };
+    let lit = false;
+    function frame() {
+      const stage = document.querySelector('[data-cm-stage]');
+      if (stage?.dataset.cmPhase === 'crownDelivery') {
+        const backdrop = stage.querySelector('[data-cm-backdrop]');
+        const tint = stage.querySelector('[data-cm-tint]');
+        const level = Number(backdrop.style.opacity);
+        if (level >= 0.251) lit = true;
+        if (lit && level > 0.001 && level < 0.251) sample.fadeFrames++;
+        for (const layer of [backdrop, tint]) {
+          const lag = Math.abs(Number(getComputedStyle(layer).opacity) - Number(layer.style.opacity));
+          sample.maxLag = Math.max(sample.maxLag, lag);
+        }
+      }
+      if (!stage && lit) return;
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }));
+  const choice = await transfer(pages, host, alice, 'Alice');
+  await button(choice, 'Player + PM').click();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-cm-stage]')).toHaveCount(0);
+    const sample = await page.evaluate(() => window.crownLighting);
+    expect(sample.fadeFrames).toBeGreaterThan(1);
+    expect(sample.maxLag).toBeLessThan(0.005);
+  });
+});

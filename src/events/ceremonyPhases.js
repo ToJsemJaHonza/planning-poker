@@ -117,8 +117,13 @@ export function computePhaseState(elapsed, ceremony, context) {
     // Fade from 1.0 to 0.35 over cabinetOut duration
     dimLevel = Math.max(0.35, 1 - (phaseElapsed / row.duration) * 0.65);
   } else if (phase === 'crownDelivery') {
-    // Sustain 35% until crown placed (t=3000ms within phase), then ramp to 0
-    if (phaseElapsed < 3000) {
+    // A non-voting host has no removal act to fade the lighting in.
+    // Short local timelines must finish the fade before the stage unmounts.
+    if (row.startAt === 0 && phaseElapsed < 400) {
+      dimLevel = 0.35 * (phaseElapsed / 400);
+    } else if (reducedMotion) {
+      dimLevel = 0.35 * (1 - phaseElapsed / row.duration);
+    } else if (phaseElapsed < 3000) {
       dimLevel = 0.35;
     } else {
       dimLevel = Math.max(0, 0.35 * (1 - (phaseElapsed - 3000) / 800));

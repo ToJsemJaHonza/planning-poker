@@ -323,3 +323,10 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   Her seat becomes an observer on reset. Automatic elections also skip this
   pending observer role. The grid and animated sprites share one index of
   candidates, avoiding a roster scan per sprite per frame.
+
+- **Crown lighting** — Sample both overlays on animation frames during a
+  direct transfer. The browser's computed opacity must stay within 0.005 of
+  the ceremony clock, including the final fade. A second CSS transition used
+  to trail the clock by 0.076 in Chromium. Passed in all three engines.
+  Keep each viewer's own scroll position even when the recipient stands
+  below the fold. The ceremony must never pan or zoom another window.
