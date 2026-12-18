@@ -311,3 +311,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   animated numbers, a reload and the recorded score. In split mode, a voter
   who left before reveal cannot add 21 or ? by returning. The remaining 3/13
   stays locked when its owner leaves later. Verified in all three engines.
+
+- **Leadership announcement** — The 4.5 second fade starts at the shared
+  leaderChangedAt timestamp. A reload must not replay it. Check the center
+  hit target of Reveal Cards immediately after choosing a role, plus the
+  banner position above the controls on all desktops. Passed in all engines.

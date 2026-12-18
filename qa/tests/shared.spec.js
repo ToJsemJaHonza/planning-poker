@@ -789,3 +789,27 @@ test('split reveal omits absent voters and keeps both columns when a voter leave
     await expect(results(page)).toHaveText(['3', '13']);
   });
 });
+
+test('the leader announcement shares one lifetime and leaves the controls usable', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await button(bob, '8').click();
+  const choice = await transfer(pages, host, alice, 'Alice');
+  await button(choice, 'Player + PM').click();
+  const banner = page => page.getByTestId('leader-banner');
+  await onAll(pages, page => expect(banner(page)).toBeVisible());
+  const accessible = await button(alice, 'Reveal Cards').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  });
+  expect(accessible, 'the banner must let the new leader use Reveal Cards immediately').toBe(true);
+  await onAll(pages, async page => {
+    const notice = await banner(page).boundingBox();
+    const controls = await page.locator('[data-phase-bar]').boundingBox();
+    expect(notice.y + notice.height).toBeLessThan(controls.y);
+  });
+  await onAll(pages, page => expect(banner(page)).toHaveCount(0, { timeout: 5700 }));
+  await bob.reload();
+  await expect(button(bob, '8')).toHaveAttribute('aria-pressed', 'true');
+  await expect(banner(bob)).toHaveCount(0, { timeout: 800 });
+});
