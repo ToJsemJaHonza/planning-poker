@@ -25,6 +25,7 @@
  */
 
 import { useMemo, useRef } from 'react';
+import { compareSeats } from '../engine/visibleRoster';
 import { computePlayerGridPosition } from '../engine/gridPosition';
 import { getGroundY, SPRITE_H } from '../engine/characterLayout';
 import { getMotionMode } from '../engine/motionProbe';
@@ -74,7 +75,7 @@ export function useEntranceDirector({ stage, players, markArrived }) {
       if (!target) {
         const sorted = Object.entries(playersRef.current || {})
           .filter(([, d]) => d.role !== 'pm')
-          .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+          .sort(compareSeats);
         const idx = sorted.findIndex(([id]) => id === playerId);
         const count = sorted.length || 1;
         target = computePlayerGridPosition(idx >= 0 ? idx : 0, count, vw);
@@ -94,7 +95,8 @@ export function useEntranceDirector({ stage, players, markArrived }) {
         markArrivedRef.current?.(playerId);
         return;
       }
-      const progress = easeInOutCubic(Math.min(1, elapsed / computedDuration));
+      const fraction = Math.min(1, elapsed / computedDuration);
+      const progress = easeInOutCubic(fraction);
       char.teleport({ x: door.x + dx * progress, y: door.y + dy * progress });
       char.hidden = false;
       char.entranceWalking = true;
@@ -103,6 +105,10 @@ export function useEntranceDirector({ stage, players, markArrived }) {
         x: target.x,
         y: target.y,
         duration: Math.max(0, computedDuration - elapsed),
+        // Continue the original curve instead of easing in from rest a
+        // second time on clients that observed the handoff late.
+        easing: t => progress >= 1 ? 1 :
+          (easeInOutCubic(fraction + t * (1 - fraction)) - progress) / (1 - progress),
         pose,
         onDone: () => {
           char.entranceWalking = false;

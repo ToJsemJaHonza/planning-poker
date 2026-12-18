@@ -83,7 +83,8 @@ src/
     ceremonyPhases.js       Phase state computation (crown removal, delivery, reels)
     useCinematicHandoff.js  Walk-from-cinematic-to-grid-slot transition
   hooks/
-    useRoom.js              THE Firebase interface (only module that talks to RTDB)
+    useRoom.js              Room subscriptions, presence, voting, leader election
+    useCrownPass.js         Shared candidate selection and new leader role
     useSlotMachine.js       Phase machine for the PM Crowning Machine ceremony
     useCrownOwnership.js    Single source of truth for crown location
     useRoomStartCrowning.js Mini-ceremony for first player's crown delivery
@@ -131,14 +132,14 @@ Shared constants:
 │        Firebase RTDB        │   /rooms/{code}/
 │                             │       meta/  (phase, task, splitMode,
 │                             │               specialRound, syncedEvent, pmQuote, leaderChangedAt)
-│                             │       players/{name}/  (vote, voteFe, voteBe, isLeader, role, joinedAt)
+│                             │       players/{connectionId}/  (name, vote, voteFe, voteBe, isLeader, role, joinedAt)
 └─────────┬─────────┬─────────┘
           │         │
           ▼         ▼
    onValue subs   set/update/remove
           │         │
 ┌─────────┴─────────┴─────────┐
-│       src/hooks/useRoom.js  │   The only module that talks to Firebase.
+│       src/hooks/useRoom.js  │   Main room subscription and actions.
 │                             │   Exposes: players, phase, task, splitMode,
 │                             │            specialRound, pmQuote, oktaEvent,
 │                             │            syncedEvent, fireSyncedEvent,
@@ -158,15 +159,28 @@ Shared constants:
 
 ### 3.1 Leader election
 
-- The first client to call `setupPlayer()` writes the room and marks itself `isLeader: true`.
-- Subsequent joiners write themselves with `isLeader: !hasLeader && role === 'pm'`.
-- When no leader exists, the earliest-joined candidate fires a PM Crowning Machine ceremony (slot-machine animation) instead of bare-setting `isLeader`.
-- The ceremony payload is written atomically to `meta/pmRoulette` via a Firebase transaction.
-- The only code paths that write `isLeader = true` are:
-  (a) `setupPlayer` for the first joiner into a fresh room
-  (b) `resolvePmRoulettePromotion` during the crownDelivery phase of the ceremony
+- `claimSession` assigns leadership to the first seat in a room transaction. A manager can also claim a leaderless room. A replacement connection inherits the previous seat.
+- After a disconnect, the earliest connected candidate waits ten seconds for the leader to return. Votes and quotes must leave that deadline alone. The candidate rechecks the roster, waits out blocking scenes and writes an automatic election to `meta/pmRoulette`. During crown delivery, `resolvePmRoulettePromotion` updates the leader flags together.
+- Reduced motion and Escape shorten local visuals only. Escape is available after two seconds of an automatic election. Shared promotion and cleanup follow the room clock even if every viewer skips.
 
-**Known limit:** if two clients call `setupPlayer()` on the *same* fresh room in the same event-loop tick, both see `exists=false` and both write the room. The last `set()` wins. In practice this is extremely rare (requires creation collision on a random 6-char code) but it's not defended against. A transaction or a CAS-style check on creation would fix it properly.
+#### Pass the Crown
+
+1. The leader starts a 60-second `meta/syncedEvent` of type `crownPick`. Keep candidates on the board. Only connected players other than the leader qualify. Escape and Cancel end selection. Hover or focus sets `target` and `chargeAt` once. Each window derives four levels at 1.1-second intervals. Only the target feels screen shake. Keep the edges clear and respect reduced motion.
+2. Selecting a player rechecks the owner, event and candidate in a room transaction. It swaps selection for `meta/pmRoulette` with `manual: true` and the selected winner. A voting leader gives up their crown first. A manager goes straight to delivery.
+3. `clearPmRoulette` checks the ceremony ID and commits the transfer once at completion. If the recipient left, the current leader keeps control. The previous leader keeps their role and votes. A former manager observes.
+4. Only the successor sees the role dialog (`choosing`). Player + PM and Escape retain voting. PM only clears all three vote fields in an open round. After reveal, `pmNext` preserves the cards through scoring and becomes `pm` when votes reset.
+
+These are application checks in an account-free room. See [multi-window QA](qa/README.md) for the behavior expected across clients.
+
+#### Reveal and attendance
+
+The leader closes voting in a room transaction that clears the three vote fields
+on offline, replaced and PM-only seats. This freezes the eligible cards using
+the existing player records. Before reveal, counts follow live presence.
+After reveal, `revealedBallots` deliberately ignores subsequent disconnects.
+The dialog, animated numbers and backlog scoring all use that same set.
+Keep disconnected seats until reset and count replacement chains only once.
+The next round or an active task change clears all three fields for every seat.
 
 ### 2.2 Synced events
 
@@ -177,7 +191,7 @@ Shared constants:
 - After `durationMs`, the caller clears `meta/syncedEvent` — but *only if* the same event is still active (we re-read before clearing)
 - Important events (`train`, `chicken`) can't be overwritten by minor events (`devQuote`)
 
-**Known limit:** if the leader disconnects mid-event, their cleanup `setTimeout` never fires and the `syncedEvent` stays stuck. The new leader promotion effect defends against this by wiping `meta` flags on takeover, but a dead leader whose replacement hasn't arrived yet will leave non-leader clients stuck on the frozen event.
+If the producer disconnects before cleanup, an expired event can remain in storage. The room subscription filters expired events and elections ignore them. Late viewers use `startedAt` to catch up with live scenes.
 
 ### 2.3 Per-player presence
 

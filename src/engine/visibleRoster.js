@@ -1,3 +1,13 @@
+// Simultaneous arrivals can share a millisecond. Reload changes the
+// connection key and enumeration order, but preserves the device ID.
+export function compareSeats([idA, a], [idB, b]) {
+  const delta = (a.joinedAt || 0) - (b.joinedAt || 0);
+  if (delta) return delta;
+  const left = a.deviceId || idA;
+  const right = b.deviceId || idB;
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 /**
  * Canonical visible-player roster used by BOTH the grid renderer
  * (`usePlayerModels`) and the stage director (`usePlayerDirector`).
@@ -31,7 +41,7 @@ export function buildVisibleRoster(players, pmRoulette) {
     .filter(([, data]) => !!data
       && data.role !== 'pm'
       && (!data.disconnected || data.isLeader))
-    .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+    .sort(compareSeats);
 
   const outgoingId = pmRoulette?.outgoingLeaderId;
   const outgoingData = pmRoulette?.outgoingLeaderLastData;
@@ -54,7 +64,7 @@ export function buildVisibleRoster(players, pmRoulette) {
 
   let idx = entries.length;
   if (joinedAt > 0) {
-    const found = entries.findIndex(([, d]) => (d.joinedAt || 0) > joinedAt);
+    const found = entries.findIndex(entry => compareSeats(entry, [outgoingId, rawPlayer]) > 0);
     if (found !== -1) idx = found;
   }
   entries.splice(idx, 0, [outgoingId, injected]);

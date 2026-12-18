@@ -43,9 +43,12 @@ It's also **completely free and self-hostable** — no vendor lock-in, no per-se
 |---------|-------------|
 | **Real-time voting** | Modified Fibonacci deck (3, 5, 8, 13, 21, ?, ☕). Cards appear above your avatar with hover lift effects, hidden until reveal. |
 | **Card flip reveal** | Cards flip with a 3D rotation animation when revealed — staggered per player for dramatic effect. |
-| **Three roles** | **Player** votes. **Player-Leader** votes + controls rounds. **Manager** controls rounds, doesn't vote. |
+| **Roles** | Players vote. The leader controls rounds and can also vote. A former manager can stay and watch. |
+| **Pass the Crown** | Pick a successor directly on the board. Hover or focus to charge a player, then click or press Enter to hand over the crown. Escape cancels selection. The new leader chooses **Player + PM** or **PM only**. Choosing PM only removes their vote from an open round and keeps revealed scores intact. |
+| **Task selection** | In Tasks, the leader can select a pending task with the mouse or use Tab and Enter or Space. Switching tasks clears the votes. |
 | **FE/BE Split mode** | Special round where the team votes separately for frontend and backend effort. |
-| **Results** | Verdict (Perfect match! / Good match / Some spread / Big spread!), average rounded to nearest card, vote histogram. |
+| **Results** | Verdict (Perfect match! / Good match / Some spread / Big spread!), median rounded to the nearest card, vote histogram. |
+| **Locked votes** | Reveal includes votes from connected participants. Joining, leaving or refreshing afterward keeps the same results and task scores, including FE/BE. |
 | **Celebration** | When everyone votes with real estimates, the status bar glows, sparkles burst, and the reveal button pulses. |
 | **Shame Timer** | Last voter gets progressively pressured — trembling avatar, sweat drops, stress meter, and floating text escalating over 5 stages. |
 | **Room sharing** | Create a room, get a 6-character code, share the link. `?room=CODE` in the URL for instant join. |

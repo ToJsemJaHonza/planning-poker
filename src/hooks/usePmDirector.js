@@ -236,9 +236,10 @@ export function usePmDirector({
     if (!pmChar) return;
 
     // Idle: write thinking-loop outputs into the character.
-    if (!ceremonyActive) {
+    const locallyDone = phaseStateRef?.current?.phase === 'done';
+    if (!ceremonyActive || locallyDone) {
       pmChar.zIndex = 35;
-      if (motionMode === 'reduced') pmChar.position.y = stage.groundY ?? getGroundY();
+      if (motionMode === 'reduced' || locallyDone) pmChar.position.y = stage.groundY ?? getGroundY();
       pmChar.pose = pmModel.pose === 'think' ? 'think' : 'walk';
       pmChar.walkFrame = pmModel.walkFrame;
       pmChar.bubble = pmModel.showBubble && pmModel.bubble

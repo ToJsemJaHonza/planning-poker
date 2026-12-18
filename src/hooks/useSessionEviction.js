@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useAnimationFrame } from '../engine/useFrameTicker';
+import { compareSeats } from '../engine/visibleRoster';
 import { pendingEvictions, EVICTION_HIT } from '../events/sessionEviction';
 import { computePlayerGridPosition } from '../engine/gridPosition';
 import { getGroundY } from '../engine/characterLayout';
@@ -27,7 +28,7 @@ export function useSessionEviction({ stage, events, players, now }) {
   useLayoutEffect(() => {
     const width = window.innerWidth;
     const roster = Object.entries(players).filter(([, p]) => p.role !== 'pm' && !p.disconnected)
-      .sort((a, b) => a[1].joinedAt - b[1].joinedAt);
+      .sort(compareSeats);
     const slot = event => {
       const index = Math.max(0, roster.findIndex(([id]) => id === event.newId));
       return event.role === 'pm' ? { x: width / 2, y: stage.groundY ?? getGroundY() }

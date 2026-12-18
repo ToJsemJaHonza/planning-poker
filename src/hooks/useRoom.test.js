@@ -71,6 +71,18 @@ describe('useRoom', () => {
   });
 
   describe('Voting mechanics', () => {
+    it('does not accept stale card actions from a PM-only seat', async () => {
+      const { result } = renderHook(() => useRoom('ROOMPM', 'pm', 'Honza', 'pm'));
+      await waitFor(() => expect(result.current.connected).toBe(true));
+      act(() => {
+        result.current.castVote('5');
+        result.current.castVoteFe('3');
+        result.current.castVoteBe('13');
+      });
+      const pm = __mock.getStore().rooms.ROOMPM.players.pm;
+      expect([pm.vote, pm.voteFe, pm.voteBe]).toEqual([null, null, null]);
+    });
+
     it('castVote writes the vote to the player', async () => {
       const { result } = renderHook(() => useRoom('ROOMV', 'alice-id', 'Alice', 'player'));
       await waitFor(() => expect(result.current.connected).toBe(true));
@@ -283,6 +295,7 @@ describe('useRoom', () => {
       const staleNow = Date.now();
       store.rooms.ROOMSTALE.meta = {
         ...store.rooms.ROOMSTALE.meta,
+        task: 'After the train',
         syncedEvent: {
           type: 'train',
           playerId: 'richard-id',
@@ -292,10 +305,13 @@ describe('useRoom', () => {
           expiresAt: staleNow - 16000,
         },
       };
-      __mock.setStore(store);
+      act(() => { __mock.setStore(store); });
 
-      // Confirm Alice sees the stale event before takeover
-      await waitFor(() => expect(alice.result.current.syncedEvent?.type).toBe('train'));
+      // Confirm delivery of this snapshot. Renderers must never replay
+      // a stale event, even when the owner left before clearing the slot.
+      await waitFor(() => expect(alice.result.current.task).toBe('After the train'));
+      expect(__mock.getStore().rooms.ROOMSTALE.meta.syncedEvent.type).toBe('train');
+      expect(alice.result.current.syncedEvent).toBeNull();
 
       // PM disconnects → ceremony fires (stale event does not block it)
       act(() => { __mock.removePlayer('ROOMSTALE', 'pm-id'); });
@@ -441,7 +457,7 @@ describe('useRoom', () => {
   describe('Duplicate player names', () => {
     it('two players with the same display name coexist as separate entries', async () => {
       // Two Honzas, two different playerIds
-      const honza1 = renderHook(() => useRoom('DUP1', 'honza-id-1', 'Honza', 'pm'));
+      const honza1 = renderHook(() => useRoom('DUP1', 'honza-id-1', 'Honza', 'player'));
       await waitFor(() => expect(honza1.result.current.isLeader).toBe(true));
 
       const honza2 = renderHook(() => useRoom('DUP1', 'honza-id-2', 'Honza', 'player'));

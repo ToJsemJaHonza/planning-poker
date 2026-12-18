@@ -9,11 +9,13 @@
  * or branching logic that could drift.
  */
 
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import PmSprite from './PmSprite';
 import PlayerFigure from './PlayerFigure';
 import { InfinityGauntlet } from './room/TaskMagic';
 import { SPRITE_W, SPRITE_H } from '../engine/characterLayout';
+
+const PlayerPixels = memo(PlayerFigure);
 
 /**
  * Translate a Character into the `model` prop shape that PmSprite's
@@ -54,8 +56,9 @@ function toPmModel(character) {
   };
 }
 
-export default function CharacterSprite({ character }) {
+export default function CharacterSprite({ character, volunteer = -1, charged }) {
   const { position, zIndex, hidden, sprite } = character;
+  const walking = character.action?.type === 'walkTo';
   const x = position.x - SPRITE_W / 2;
   const y = position.y - SPRITE_H / 2;
 
@@ -77,16 +80,33 @@ export default function CharacterSprite({ character }) {
     ],
   );
 
+  // The runtime mutates characters in place. Pass the individual values
+  // to memo so motion of one character cannot repaint a stationary roster.
+  return <SpriteView id={character.id} sprite={sprite} x={x} y={y}
+    zIndex={zIndex} hidden={hidden} rotation={character.rotation} walking={walking}
+    pmModel={pmModel} facingLeft={character.facingLeft} className={character.className}
+    name={character.name} volunteer={volunteer} charged={charged}
+    walkFrame={walking && volunteer < 0 ? character.walkFrame : null}
+    pose={volunteer >= 0 ? (charged ? 'hips' : 'volunteer')
+      : character.pose === 'walk1' || character.pose === 'walk2' ? null : character.pose}
+    fukEyes={volunteer < 0 && !!character.fukEyes}
+    stressStage={volunteer < 0 ? character.stressStage || 0 : 0} />;
+}
+
+const SpriteView = memo(function SpriteView({
+  id, sprite, x, y, zIndex, hidden, rotation, walking, pmModel, facingLeft,
+  className, name, volunteer, charged, walkFrame, pose, fukEyes, stressStage,
+}) {
   return (
     <div
-      data-character-id={character.id}
+      data-character-id={id}
       data-character-sprite={sprite}
-      data-motion={character.action?.type === 'walkTo' ? 'walking' : 'idle'}
+      data-motion={walking ? 'walking' : 'idle'}
       style={{
         position: 'fixed',
         left: 0,
         top: 0,
-        transform: `translate(${x}px, ${y}px)${character.rotation ? ` rotate(${character.rotation}deg)` : ''}`,
+        transform: `translate(${x}px, ${y}px)${rotation ? ` rotate(${rotation}deg)` : ''}`,
         zIndex: zIndex ?? 50,
         visibility: hidden ? 'hidden' : 'visible',
         pointerEvents: 'none',
@@ -101,23 +121,20 @@ export default function CharacterSprite({ character }) {
           style={{
             width: SPRITE_W,
             height: SPRITE_H,
-            transform: character.facingLeft ? 'scaleX(-1)' : 'scaleX(1)',
+            transform: facingLeft ? 'scaleX(-1)' : 'scaleX(1)',
             transformOrigin: 'center center',
           }}
         >
-          <div className={character.className || undefined}>
+          <div className={volunteer < 0 ? className || undefined : charged ? 'crown-aura charging' : 'crown-aura'}
+            style={volunteer < 0 ? undefined : { '--offset': -volunteer * 170 + 'ms' }}>
+            {charged && <><i/><i/><i/></>}
             <div data-pixel-gait>
-            <PlayerFigure
-              name={character.name || 'anon'}
-              walkFrame={character.walkFrame}
-              pose={character.pose === 'walk1' || character.pose === 'walk2' ? null : character.pose}
-              fukEyes={!!character.fukEyes}
-              stressStage={character.stressStage || 0}
-            />
+              <PlayerPixels name={name || 'anon'} walkFrame={walkFrame}
+                pose={pose} fukEyes={fukEyes} stressStage={stressStage} />
             </div>
           </div>
         </div>
       )}
     </div>
   );
-}
+});

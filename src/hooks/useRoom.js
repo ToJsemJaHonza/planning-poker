@@ -7,7 +7,7 @@ import {
   nonPmCandidatesSorted,
   SCHEMA_VERSION,
 } from '../events/slotMachine';
-import { computeStats, roundToCard } from '../components/resultModal.utils';
+import { computeStats, roundToCard, revealedBallots } from '../components/resultModal.utils';
 import { normalizeUrl } from '../components/urls.utils';
 import { connectionErrorMessage } from '../engine/connectionError';
 import { claimSession, EVICTION_QUOTES, pendingEvictions } from '../events/sessionEviction';
@@ -84,9 +84,7 @@ function computeTaskListUpdates({ taskList, players, splitMode, roomCode }) {
     return {};
   }
   const activeId = taskList.activeId;
-  const voting = Object.values(players || {}).filter(
-    (p) => p && p.role !== 'pm' && !p.disconnected,
-  );
+  const voting = revealedBallots(players);
   // Re-estimation replaces the old outcome, including its scoring mode.
   const updates = {
     [`rooms/${roomCode}/meta/taskList/items/${activeId}/score`]: null,
@@ -133,7 +131,6 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   const [sessionReplaced, setSessionReplaced] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
   const revokedRef = useRef(false);
-  const [electionRetry, setElectionRetry] = useState(0);
   const [players, setPlayers] = useState({});
   const [phase, setPhase] = useState('voting');
   const [task, setTask] = useState('');
@@ -153,7 +150,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   const [leaderChangedAt, setLeaderChangedAt] = useState(0);
   const [roomStartCrowning, setRoomStartCrowning] = useState(null);
   // Sticky "the one-time first-leader coronation already ran" flag.
-  // Set by `cleanupPayload` in useRoomStartCrowning once the mini-ceremony
+  // Set by useRoomStartCrowning once the mini-ceremony
   // completes; read by the trigger effect to suppress a re-fire after a
   // page refresh.
   const [roomStartCrowned, setRoomStartCrowned] = useState(false);
@@ -187,6 +184,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
 
     let disposed = false;
     let socketConnected = false;
+    let publishingPresence = false;
     let endTimer;
     const endSession = (endsAt = Date.now()) => {
       try { sessionStorage.setItem(`poker-replaced:${roomCode}`, '1'); } catch { /* optional storage */ }
@@ -275,6 +273,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         if (!isCurrent() || restored === false) return;
         await onDisconnect(playerRef).update({ disconnected: true });
         if (!isCurrent()) return;
+        publishingPresence = true;
         const { committed } = await runTransaction(playerRef, current => {
           if (!isCurrent() || !current || current.replacedBy) return;
           return { ...current, disconnected: false };
@@ -289,7 +288,14 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
 
     const unsubPlayers = onValue(playersRef, (snap) => {
       const data = snap.val() || {};
-      setPlayers(Object.fromEntries(Object.entries(data).filter(([, p]) => !p.replacedBy)));
+      // A reload rotates the database key. Keep the link for the renderer
+      // without sending any extra fields to the database.
+      const roster = Object.fromEntries(Object.entries(data).filter(([, p]) => !p.replacedBy));
+      for (const [id, player] of Object.entries(data)) {
+        const nextId = player.replacedBy;
+        if (nextId && roster[nextId]) roster[nextId] = { ...roster[nextId], previousId: id };
+      }
+      setPlayers(roster);
       if (data[playerId]?.replacedBy) {
         endSession(data[playerId].evictedAt);
       }
@@ -311,7 +317,8 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         setTaskSwitchNotice(data.taskSwitchNotice || null);
         setSplitMode(data.splitMode || false);
         setPmQuote(data.pmQuote || '');
-        setSyncedEvent(data.syncedEvent || null);
+        const event = data.syncedEvent;
+        setSyncedEvent(event && !(event.expiresAt <= Date.now()) ? event : null);
         setSessionEvictions(data.sessionEvictions || null);
         setLeaderChangedAt(data.leaderChangedAt || 0);
         setCreatedAt(typeof data.createdAt === 'number' ? data.createdAt : Date.now());
@@ -348,6 +355,13 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
       clearTimeout(endTimer);
       connectionGeneration++;
       unsubscribesRef.current.forEach(unsub => unsub());
+      // Back navigation unmounts Room but leaves the Firebase socket open.
+      // Keep the seat and vote for Forward, without recreating a deleted
+      // room or writing to a connection that has since been replaced.
+      if (publishingPresence && socketConnected && !revokedRef.current) {
+        safeWrite(runTransaction(playerRef, current =>
+          current && !current.replacedBy ? { ...current, disconnected: true } : undefined));
+      }
     };
     // `role` and `initialTasks` are intentionally read from closure on the
     // first-mount path only. Adding them to deps would retrigger setupPlayer
@@ -364,10 +378,8 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   // `resolvePmRoulettePromotion`) performs the leader-flag flip atomically
   // via a multi-path update at the start of the `cabinetOut` phase.
   //
-  // Grace window: the firing decision is wrapped in a 5s setTimeout. If
-  // the leader reconnects during that window — or if someone else fires
-  // the ceremony first — the effect re-runs (players / pmRoulette are
-  // deps), the cleanup cancels our pending timer, and no ceremony starts.
+  // Only a change in election eligibility should restart the grace window.
+  // A new vote or quote can replace a snapshot without changing eligibility.
   // This covers the common "leader refreshed their tab" case where their
   // `isLeader` flag briefly disappears while onDisconnect + setupPlayer
   // round-trip through Firebase.
@@ -376,33 +388,12 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   // of `isLeader = true` are:
   //   (a) `setupPlayer` above for first-joiner into a fresh room, and
   //   (b) `resolvePmRoulettePromotion` below, fired during crownDelivery.
+  const shouldElect = connected && !sessionReplaced
+    && !Object.values(players).some(p => p.isLeader && !p.disconnected)
+    && !(pmRoulette?.expiresAt > Date.now())
+    && nonPmCandidatesSorted(players)[0]?.[0] === playerId;
   useEffect(() => {
-    if (!roomCode || !playerId || revokedRef.current || Object.keys(players).length === 0) return undefined;
-
-    // A leader who is marked `disconnected: true` (onDisconnect fired)
-    // is treated as absent for the ceremony-trigger purpose. Combined
-    // with the CEREMONY_GRACE_MS grace below, this means: leader
-    // refreshes → comes back within the grace → timer cancelled, no
-    // ceremony. Leader closes the browser for good → after the grace
-    // expires the ceremony fires and another player is crowned.
-    const hasConnectedLeader = Object.values(players).some(p => p.isLeader && !p.disconnected);
-    if (hasConnectedLeader) return undefined;
-
-    // If an active ceremony already exists, do NOT race it.
-    const nowCheck = Date.now();
-    const hasActiveCeremony = pmRoulette
-      && pmRoulette.schemaVersion === SCHEMA_VERSION
-      && (pmRoulette.expiresAt || 0) > nowCheck;
-    if (hasActiveCeremony) return undefined;
-
-    // Only the earliest-joined candidate writes.
-    const sorted = nonPmCandidatesSorted(players);
-    if (sorted.length === 0) {
-      // PM-only room: no ceremony needed. (Room cleanup when truly empty
-      // is handled by the dedicated playerCount watcher effect below.)
-      return undefined;
-    }
-    if (sorted[0][0] !== playerId) return undefined;
+    if (!roomCode || !playerId || !shouldElect) return;
 
     // Guard so rapid re-renders don't double-fire the transaction.
     if (firingRef.current) return undefined;
@@ -410,7 +401,8 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     // CEREMONY_GRACE_MS is module-scoped (exported) so tests can reuse it
     // in their `waitFor` timeouts instead of hardcoding a magic number.
     let retryTimer;
-    const graceTimer = setTimeout(async () => {
+    let cancelled = false;
+    const elect = async () => {
       // Double-check conditions at fire time — the DB may have changed
       // while we were waiting for the grace window.
       if (firingRef.current || revokedRef.current) return;
@@ -430,7 +422,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         const livePlayers = livePlayersSnap.val() || {};
         const hasConnectedLeaderLive = Object.values(livePlayers)
           .some((p) => p && p.isLeader && !p.disconnected);
-        if (hasConnectedLeaderLive) {
+        if (cancelled || hasConnectedLeaderLive || nonPmCandidatesSorted(livePlayers)[0]?.[0] !== playerId) {
           firingRef.current = false;
           return;
         }
@@ -442,18 +434,11 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         const live = liveMeta?.syncedEvent;
         const nowLocal = Date.now();
         const evictions = pendingEvictions(liveMeta?.sessionEvictions, nowLocal);
-        if (evictions.length) {
+        const blockedUntil = Math.max(0, ...evictions.map(e => e.expiresAt),
+          IMPORTANT_EVENTS.includes(live?.type) ? live.expiresAt || 0 : 0);
+        if (cancelled || blockedUntil > nowLocal) {
           firingRef.current = false;
-          retryTimer = setTimeout(() => setElectionRetry(n => n + 1),
-            Math.max(...evictions.map(e => e.expiresAt)) - nowLocal + 50);
-          return;
-        }
-        const blockedByEvent = live
-          && IMPORTANT_EVENTS.includes(live.type)
-          && (live.expiresAt || 0) > nowLocal;
-        if (blockedByEvent) {
-          const retryIn = Math.max(100, (live.expiresAt || nowLocal) + 50 - nowLocal);
-          setTimeout(() => { firingRef.current = false; }, retryIn);
+          if (!cancelled) retryTimer = setTimeout(elect, blockedUntil - nowLocal + 50);
           return;
         }
 
@@ -499,10 +484,11 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         console.error('[useRoom] firePmRoulette failed', err);
         firingRef.current = false;
       }
-    }, CEREMONY_GRACE_MS);
+    };
+    const graceTimer = setTimeout(elect, CEREMONY_GRACE_MS);
 
-    return () => { clearTimeout(graceTimer); clearTimeout(retryTimer); };
-  }, [players, roomCode, playerId, pmRoulette, electionRetry]);
+    return () => { cancelled = true; clearTimeout(graceTimer); clearTimeout(retryTimer); };
+  }, [shouldElect, roomCode, playerId]);
 
   // Reset the firing guard when a ceremony clears AND the leader has been
   // promoted. Without the hasLeader check, the guard resets too early:
@@ -541,28 +527,43 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     }
   }, [playerCount, roomCode]);
 
-  const castVote = useCallback((value) => {
+  const activeTaskId = taskList?.activeId ?? null;
+  const writeVote = useCallback((field, value) => {
     if (!roomCode || !playerId || phase !== 'voting' || revokedRef.current) return;
-    safeWrite(runTransaction(ref(db, `rooms/${roomCode}/players/${playerId}`), p =>
-      p && !p.replacedBy ? { ...p, vote: value } : undefined));
-  }, [roomCode, playerId, phase]);
-
-  const castVoteFe = useCallback((value) => {
-    if (!roomCode || !playerId || phase !== 'voting' || revokedRef.current) return;
-    safeWrite(runTransaction(ref(db, `rooms/${roomCode}/players/${playerId}`), p =>
-      p && !p.replacedBy ? { ...p, voteFe: value } : undefined));
-  }, [roomCode, playerId, phase]);
-
-  const castVoteBe = useCallback((value) => {
-    if (!roomCode || !playerId || phase !== 'voting' || revokedRef.current) return;
-    safeWrite(runTransaction(ref(db, `rooms/${roomCode}/players/${playerId}`), p =>
-      p && !p.replacedBy ? { ...p, voteBe: value } : undefined));
-  }, [roomCode, playerId, phase]);
+    // A card can still be clickable while a reveal, task switch or mode
+    // change is in transit. Recheck the room on every transaction retry.
+    safeWrite(runTransaction(ref(db, `rooms/${roomCode}`), room => {
+      const meta = room?.meta;
+      const player = room?.players?.[playerId];
+      if (revokedRef.current || !player || player.disconnected || player.replacedBy
+        || player.role === 'pm' || meta?.phase !== 'voting'
+        || (meta.taskList?.activeId ?? null) !== activeTaskId || !!meta.splitMode !== splitMode) return;
+      return { ...room, players: { ...room.players, [playerId]: { ...player, [field]: value } } };
+    }));
+  }, [roomCode, playerId, phase, activeTaskId, splitMode]);
+  const castVote = useCallback(value => writeVote('vote', value), [writeVote]);
+  const castVoteFe = useCallback(value => writeVote('voteFe', value), [writeVote]);
+  const castVoteBe = useCallback(value => writeVote('voteBe', value), [writeVote]);
 
   const revealCards = useCallback(async () => {
-    if (!roomCode || !isLeader || revokedRef.current) return;
-    await set(ref(db, `rooms/${roomCode}/meta/phase`), 'revealed');
-  }, [roomCode, isLeader]);
+    if (!roomCode || !isLeader || revokedRef.current) return false;
+    // Close voting and freeze eligibility in one write. Offline seats keep
+    // their identity but cannot bring a discarded vote back after reveal.
+    const { committed } = await runTransaction(ref(db, `rooms/${roomCode}`), room => {
+      const owner = room?.players?.[playerId];
+      if (revokedRef.current || !owner?.isLeader || owner.disconnected || owner.replacedBy
+        || room.meta?.phase !== 'voting' || (room.meta.taskList?.activeId ?? null) !== activeTaskId
+        || !!room.meta.splitMode !== splitMode) return;
+      const players = { ...room.players };
+      for (const [id, player] of Object.entries(players)) {
+        if (player.disconnected || player.replacedBy || player.role === 'pm') {
+          players[id] = { ...player, vote: null, voteFe: null, voteBe: null };
+        }
+      }
+      return { ...room, players, meta: { ...room.meta, phase: 'revealed' } };
+    }, { applyLocally: false });
+    return committed;
+  }, [roomCode, playerId, isLeader, activeTaskId, splitMode]);
 
   const newRound = useCallback(async () => {
     if (!roomCode || !isLeader || revokedRef.current) return;
@@ -586,6 +587,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
       [`rooms/${roomCode}/meta/phase`]: 'voting',
     };
     Object.keys(livePlayers).forEach((id) => {
+      if (livePlayers[id].role === 'pmNext') updates[`rooms/${roomCode}/players/${id}/role`] = 'pm';
       updates[`rooms/${roomCode}/players/${id}/vote`] = null;
       updates[`rooms/${roomCode}/players/${id}/voteFe`] = null;
       updates[`rooms/${roomCode}/players/${id}/voteBe`] = null;
@@ -615,6 +617,13 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   const setPmQuoteFirebase = useCallback((q) => {
     if (!roomCode || revokedRef.current) return;
     safeWrite(set(ref(db, `rooms/${roomCode}/meta/pmQuote`), q));
+  }, [roomCode]);
+
+  const scheduleEventCleanup = useCallback(payload => {
+    setTimeout(() => {
+      safeWrite(runTransaction(ref(db, `rooms/${roomCode}/meta/syncedEvent`), current =>
+        current?.startedAt === payload.startedAt && current.type === payload.type ? null : undefined));
+    }, Math.max(0, payload.expiresAt - Date.now()));
   }, [roomCode]);
 
   // Fire a synced event visible to all players.
@@ -654,26 +663,16 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
         if (revokedRef.current || pendingEvictions(meta?.sessionEvictions, now).length) return;
         const current = meta?.syncedEvent;
         // Block if an important event is still actively playing.
-        if (current && IMPORTANT_EVENTS.includes(current.type) && (current.expiresAt || 0) > now) {
+        if (current && (IMPORTANT_EVENTS.includes(current.type) || current.type === 'crownPick') && (current.expiresAt || 0) > now) {
           return; // abort transaction → committed === false
         }
         return { ...meta, syncedEvent: payload };
       }
     );
     if (!committed) return false;
-    // Best-effort cleanup after the event's duration elapses. Any client can
-    // run this — we only null the slot if it's still OUR event (matched by
-    // `startedAt`), so a later event can't be accidentally wiped.
-    setTimeout(() => {
-      get(ref(db, `rooms/${roomCode}/meta/syncedEvent`)).then(snap => {
-        const current = snap.val();
-        if (current && current.startedAt === payload.startedAt) {
-          set(ref(db, `rooms/${roomCode}/meta/syncedEvent`), null);
-        }
-      });
-    }, durationMs);
+    scheduleEventCleanup(payload);
     return true;
-  }, [roomCode]);
+  }, [roomCode, scheduleEventCleanup]);
 
   // === PM Crowning Machine helpers =======================================
 
@@ -714,12 +713,25 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   const clearPmRoulette = useCallback(async (ceremony) => {
     if (!roomCode || revokedRef.current) return;
     try {
-      const snap = await get(ref(db, `rooms/${roomCode}/meta/pmRoulette`));
-      const current = snap.val();
-      if (!current) return;
-      if (!ceremony || current.ceremonyId === ceremony.ceremonyId) {
-        await set(ref(db, `rooms/${roomCode}/meta/pmRoulette`), null);
-      }
+      await runTransaction(ref(db, `rooms/${roomCode}`), room => {
+        const current = room?.meta?.pmRoulette;
+        if (!current || revokedRef.current || (ceremony && current.ceremonyId !== ceremony.ceremonyId)) return;
+        const meta = { ...room.meta, pmRoulette: null };
+        if (!current.manual) return { ...room, meta };
+        // All viewers reach this point. Only the first matching transaction
+        // can promote, and the previous leader stays if the target left.
+        const oldId = current.outgoingLeaderId, newId = current.winnerId;
+        const old = room.players?.[oldId], winner = room.players?.[newId];
+        if (!old?.isLeader || !winner || winner.disconnected || winner.replacedBy || winner.role !== 'player') {
+          return { ...room, meta };
+        }
+        return {
+          ...room,
+          meta: { ...meta, leaderChangedAt: Date.now(), pmQuote: '', roomStartCrowned: true },
+          players: { ...room.players, [oldId]: { ...old, isLeader: false },
+            [newId]: { ...winner, isLeader: true, role: 'choosing' } },
+        };
+      }, { applyLocally: false });
     } catch (err) {
       console.error('[useRoom] clearPmRoulette failed', err);
     }
@@ -747,7 +759,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
       get(ref(db, `rooms/${roomCode}/players`)).then((snap) => {
         const live = snap.val() || {};
         const hasLeader = Object.values(live).some((p) => p && p.isLeader);
-        if (!hasLeader) {
+        if (!hasLeader && !snapshot.manual) {
           resolvePmRoulettePromotion(snapshot).then(() => {
             clearPmRoulette(snapshot);
           });
@@ -822,6 +834,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     if (isDifferent) {
       const livePlayers = playersSnap.val() || {};
       Object.keys(livePlayers).forEach((pid) => {
+        if (livePlayers[pid].role === 'pmNext') updates[`rooms/${roomCode}/players/${pid}/role`] = 'pm';
         updates[`rooms/${roomCode}/players/${pid}/vote`] = null;
         updates[`rooms/${roomCode}/players/${pid}/voteFe`] = null;
         updates[`rooms/${roomCode}/players/${pid}/voteBe`] = null;
@@ -931,7 +944,8 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     // changes what we are estimating just as much as selecting a task.
     if (nextActiveId !== currentActiveId) {
       const playersSnap = await get(ref(db, `rooms/${roomCode}/players`));
-      for (const pid of Object.keys(playersSnap.val() || {})) {
+      for (const [pid, player] of Object.entries(playersSnap.val() || {})) {
+        if (player.role === 'pmNext') updates[`rooms/${roomCode}/players/${pid}/role`] = 'pm';
         for (const field of ['vote', 'voteFe', 'voteBe']) {
           updates[`rooms/${roomCode}/players/${pid}/${field}`] = null;
         }
@@ -947,12 +961,25 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   // SPECIAL ROUND splash via syncedEvent so every client sees it.
   const toggleSplit = useCallback(() => {
     if (!roomCode || !isLeader || revokedRef.current) return;
-    const newSplit = !splitMode;
-    safeWrite(set(ref(db, `rooms/${roomCode}/meta/splitMode`), newSplit));
-    if (newSplit) {
-      fireSyncedEvent({ type: 'specialRound' }, 2500);
-    }
-  }, [roomCode, isLeader, splitMode, fireSyncedEvent]);
+    // Publish the mode and its intro together. A fast second click can
+    // cancel this splash, but must never cancel an unrelated cinematic.
+    const now = Date.now();
+    const intro = { type: 'specialRound', startedAt: now, expiresAt: now + 2500 };
+    return safeWrite(runTransaction(ref(db, `rooms/${roomCode}/meta`), meta => {
+      if (!meta || revokedRef.current || meta.phase === 'revealed') return;
+      const current = meta.syncedEvent;
+      const next = { ...meta, splitMode: !meta.splitMode };
+      if (!next.splitMode && current?.type === 'specialRound') delete next.syncedEvent;
+      if (next.splitMode && !(meta.pmRoulette?.expiresAt > now)
+        && !pendingEvictions(meta.sessionEvictions, now).length
+        && !(IMPORTANT_EVENTS.includes(current?.type) && current.expiresAt > now)) {
+        next.syncedEvent = intro;
+      }
+      return next;
+    }).then(({ committed, snapshot }) => {
+      if (committed && snapshot.val()?.syncedEvent?.startedAt === now) scheduleEventCleanup(intro);
+    }));
+  }, [roomCode, isLeader, scheduleEventCleanup]);
 
   return {
     sessionEvictions, sessionReplaced, sessionEnded, connectionError,

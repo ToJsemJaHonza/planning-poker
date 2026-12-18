@@ -10,13 +10,11 @@
  * Payload shape (rooms/{code}/meta/roomStartCrowning):
  *   { ceremonyId, startedAt, winnerId, schemaVersion: 1 }
  *
- * Phase table (~1.7s core + ~500ms entry walk = ~2.2s total):
- *   pmEntry (0-500ms), castAndMaterialize (500-1000ms),
- *   crownPlace (1000-1250ms), pmExit (1250-1700ms), done.
+ * The room clock drives the 3.5 s entry, cast, crown placement and exit.
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { db, ref, get, update, runTransaction } from '../firebase';
+import { db, ref, runTransaction } from '../firebase';
 import { computePlayerGridPosition } from '../engine/gridPosition';
 import { easeInOutCubic, CEREMONY_WALK_FRAME_MS } from '../engine/animation';
 import { useAnimationLoop } from '../engine/useAnimationLoop';
@@ -94,7 +92,7 @@ export function useRoomStartCrowning({
     return () => clearTimeout(t);
   }, [connected, stage]);
 
-  // The walk currently lasts 14 seconds. A fixed 3s delay used to crown
+  // Wait for the walk to finish. A fixed 3s delay used to crown
   // empty air while the first player was still crossing the screen.
   useFrameTicker(100, () => {
     const char = stage?.get(`player-${playerId}`);
@@ -144,22 +142,29 @@ export function useRoomStartCrowning({
     });
   }, [roomCode, playerId, role, connected, isLeader, players, roomStartCrowning, pmRoulette, walkInReady, roomStartCrowned]);
 
-  // Precompute positions once when payload arrives (stable across ticks)
-  const positionsRef = useRef(null);
+  const ceremonyId = roomStartCrowning?.ceremonyId;
+  const winnerId = roomStartCrowning?.winnerId;
+  const startRef = useRef(null);
+  const finishing = useRef(null);
   useEffect(() => {
-    if (!roomStartCrowning) { positionsRef.current = null; return; }
+    if (!ceremonyId) {
+      startRef.current = null;
+      finishing.current = null;
+      setPhaseState(IDLE_STATE);
+      return;
+    }
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
-    positionsRef.current = {
-      start: ceremonyStartPos || { x: vw / 2, y: vh - 140 },
-      target: stage?.getSlot(roomStartCrowning.winnerId) || computePlayerGridPosition(0, 1, vw),
-    };
-  }, [roomStartCrowning?.ceremonyId]);
+    startRef.current = ceremonyStartPos || { x: vw / 2, y: vh - 140 };
+  }, [ceremonyId, ceremonyStartPos]);
 
   // Phase machine tick — computes visual state from elapsed time
   const ceremonyTick = useCallback((elapsed) => {
-    if (!roomStartCrowning || !positionsRef.current) return;
-    const { start: startPos, target: targetPos } = positionsRef.current;
+    if (!ceremonyId || !startRef.current || finishing.current === ceremonyId) return;
+    const startPos = startRef.current;
+    // The destination can move when someone joins or the window resizes.
+    const targetPos = stage?.getSlot(winnerId) || computePlayerGridPosition(0, 1,
+      typeof window !== 'undefined' ? window.innerWidth : 1440);
     const row = currentPhaseRow(PHASE_TABLE_ROOM_START, elapsed);
 
     let pmPosition = null;
@@ -191,25 +196,23 @@ export function useRoomStartCrowning({
       active: row.phase !== 'done',
       phase: row.phase,
       elapsed,
-      winnerId: roomStartCrowning.winnerId,
+      winnerId,
       pmPosition,
       pmPose,
     });
 
     if (row.phase === 'done') {
-      cleanupPayload(roomCode, roomStartCrowning.ceremonyId);
+      // The loop also ticks synchronously for a late arrival. Only one
+      // cleanup per viewer may be in flight, even on a slow connection.
+      finishing.current = ceremonyId;
+      runTransaction(ref(db, `rooms/${roomCode}/meta`), meta => {
+        if (meta?.roomStartCrowning?.ceremonyId !== ceremonyId) return;
+        return { ...meta, roomStartCrowning: null, roomStartCrowned: true };
+      }).catch(() => {
+        if (finishing.current === ceremonyId) finishing.current = null;
+      });
     }
-  }, [roomStartCrowning?.ceremonyId, roomCode, motionMode]);
-
-  // Stale payload check — must run before the animation loop
-  useEffect(() => {
-    if (!roomStartCrowning) { setPhaseState(IDLE_STATE); return; }
-    const startingElapsed = Math.max(0, Date.now() - (roomStartCrowning.startedAt || Date.now()));
-    if (startingElapsed > 3500 + 500) {
-      setPhaseState(IDLE_STATE);
-      cleanupPayload(roomCode, roomStartCrowning.ceremonyId);
-    }
-  }, [roomStartCrowning?.ceremonyId, roomCode]);
+  }, [ceremonyId, winnerId, roomCode, motionMode, stage]);
 
   // Drive the ceremony with requestAnimationFrame
   useAnimationLoop(
@@ -221,27 +224,6 @@ export function useRoomStartCrowning({
   // during the 3s walk-in delay (before ceremony fires, isLeader is
   // already true but the PM hasn't delivered the crown yet).
   return { ...phaseState, walkInReady };
-}
-
-async function cleanupPayload(roomCode, ceremonyId) {
-  if (!roomCode) return;
-  try {
-    const snap = await get(ref(db, `rooms/${roomCode}/meta/roomStartCrowning`));
-    const current = snap.val();
-    if (current && current.ceremonyId === ceremonyId) {
-      // Atomic two-field write: null the payload AND set the sticky
-      // "already crowned" flag in the same update so there is no window
-      // where the payload is gone but the flag hasn't landed yet. Without
-      // atomicity, a refresh during that gap would satisfy every trigger
-      // guard and fire a second ceremony.
-      await update(ref(db, `rooms/${roomCode}/meta`), {
-        roomStartCrowning: null,
-        roomStartCrowned: true,
-      });
-    }
-  } catch {
-    // Best-effort cleanup
-  }
 }
 
 export { PHASE_TABLE_ROOM_START };

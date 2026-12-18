@@ -27,6 +27,8 @@ import TaskListPanel from './room/TaskListPanel';
 import TaskMagic from './room/TaskMagic';
 import TaskSwitchToast from './room/TaskSwitchToast';
 import PhaseBar from './room/PhaseBar';
+import CrownPass, { LeaderChoice } from './room/CrownPass';
+import { useCrownPass } from '../hooks/useCrownPass';
 import StatusBar from './room/StatusBar';
 import LeaderBanner from './room/LeaderBanner';
 import OverlayStage from '../events/OverlayStage';
@@ -103,7 +105,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
   const ceremonyForHook = smIsValid && !smIsStale ? pmRoulette : null;
 
   const onLeaderPromote = useCallback(() => {
-    if (!pmRoulette) return;
+    if (!pmRoulette || pmRoulette.manual) return;
     resolvePmRoulettePromotion?.(pmRoulette);
   }, [pmRoulette, resolvePmRoulettePromotion]);
 
@@ -131,6 +133,8 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
   // --- Derived state ---
   const isPM = effectiveRole === 'pm';
   const canControl = isLeader && !sessionReplaced;
+  const pass = useCrownPass({ roomCode, playerId, players, syncedEvent, connected, canControl,
+    busy: ceremonyActive || sessionReplaced });
   const me = players[playerId];
   const myVote = me?.vote || null;
   const myVoteFe = me?.voteFe || null;
@@ -228,29 +232,37 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
   }, [canControl, phase, playerSnapshot, playerCount, splitMode]);
 
   // --- Local UI state ---
-  const [showResult, setShowResult] = useState(false);
+  // Only an explicit dismissal offers a way back into results. Waiting for
+  // the flip to finish must not paint a clickable button over the board.
+  const [resultView, setResultView] = useState('pending');
   const motionMode = useMotionMode();
   const revealDelayRef = useRef(0);
   revealDelayRef.current = resultDelay(playerCount, splitMode, motionMode);
 
   useEffect(() => {
-    setShowResult(false);
+    setResultView('pending');
     if (phase !== 'revealed') return;
-    const timer = setTimeout(() => setShowResult(true), revealDelayRef.current);
+    const timer = setTimeout(() => setResultView('open'), revealDelayRef.current);
     return () => clearTimeout(timer);
   }, [phase, taskList?.activeId, roomCode]);
-  const closeResult = useCallback(() => setShowResult(false), []);
+  const closeResult = useCallback(() => setResultView('dismissed'), []);
 
   const handleReveal = async () => {
-    await revealCards();
+    if (await revealCards() === false) return;
     if (Math.random() < 0.01) {
       fireSyncedEvent({ type: 'chicken' }, 3500);
     }
   };
 
-  const handleNewRound = () => {
-    setShowResult(false);
-    newRound();
+  const startingRound = useRef(false);
+  const handleNewRound = async () => {
+    if (startingRound.current) return;
+    startingRound.current = true;
+    try {
+      await newRound();
+    } finally {
+      startingRound.current = false;
+    }
   };
 
   // OKTA easter egg — extracted to its own hook so Room.jsx stays
@@ -321,7 +333,8 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
 
   return (
     <TaskMagic taskList={taskList}>
-    <div data-room style={{ ...styles.container, paddingBottom }}>
+    <div data-room data-picking={pass.picking || undefined} data-power-level={pass.level}
+      data-chosen={pass.target === playerId || undefined} style={{ ...styles.container, paddingBottom }}>
       {!connected && (
         <div role="status" style={styles.reconnectBanner} data-reconnect-banner>
           {connectionError || 'Reconnecting to Firebase…'}
@@ -332,7 +345,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
       {/* Every animated character (PM now, players + entering cinematics
           in later phases) lives on one persistent stage. No mount/unmount
           at phase boundaries, so no teleport between idle and ceremony. */}
-      <CharacterStage stage={stage} />
+      <CharacterStage stage={stage} pass={pass.picking ? pass : null} />
       {activeEviction && <div role="status" data-session-eviction style={{
         position: 'fixed', top: 20, left: '50%', transform: 'translateX(-50%)',
         zIndex: 230, background: '#263444', color: '#ffe19a', border: '4px solid #d4a853',
@@ -367,16 +380,22 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
         />
       )}
       <TaskSwitchToast notice={taskSwitchNotice} />
-      <PhaseBar
+      {!pass.picking && <PhaseBar
+        onPass={canControl && connected && !ceremonyActive && pass.candidates.size
+          ? () => pass.act('open') : null}
         phase={phase} splitMode={splitMode}
         votedCount={votedCount} playerCount={playerCount}
         canControl={canControl} allVotedClean={allVotedClean}
         onToggleSplit={toggleSplit} onReveal={handleReveal} onNewRound={handleNewRound}
-      />
-      {phase === 'revealed' && !showResult && <button className="results-open" onClick={() => setShowResult(true)}>Show results</button>}
+      />}
+      {pass.picking && <CrownPass pass={pass} canControl={canControl} />}
+      {canControl && effectiveRole === 'choosing' && <LeaderChoice pass={pass} revealed={phase === 'revealed'} />}
+      {pass.error && <p className="pass-error" role="alert">{pass.error}</p>}
+      {phase === 'revealed' && resultView === 'dismissed' && <button className="results-open" onClick={() => setResultView('open')}>Show results</button>}
 
       <div className={shame.isHoldout && shame.stage >= 4 ? 'screen-shake' : ''}>
         <PlayerList
+          pass={pass.picking ? pass : null}
           players={players} phase={phase} currentPlayer={playerId}
           splitMode={splitMode} syncedEvent={syncedEvent}
           fireSyncedEvent={fireSyncedEvent} isLeader={isLeader}
@@ -431,7 +450,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
         phaseState={slotMachinePhaseState}
       />
 
-      {showResult && phase === 'revealed' && (() => {
+      {resultView === 'open' && phase === 'revealed' && !pass.picking && !pmRoulette?.manual && effectiveRole !== 'choosing' && (() => {
         const active = taskList?.activeId ? taskList.items?.[taskList.activeId] : null;
         return (
           <ResultModal

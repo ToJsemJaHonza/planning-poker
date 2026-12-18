@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { computeStats } from './resultModal.utils';
+import { computeStats, revealedBallots } from './resultModal.utils';
 import { pixel } from './room/styles';
 
 function ResultSection({ title, titleColor, stats }) {
@@ -99,7 +99,7 @@ export default function ResultModal({ players, splitMode, onNewRound, taskTitle,
     dialog?.addEventListener('keydown', onKeyDown);
     return () => { dialog?.removeEventListener('keydown', onKeyDown); if (previous?.isConnected) previous.focus(); };
   }, [onClose]);
-  const activePlayers = Object.values(players).filter(p => p.role !== 'pm' && !p.disconnected);
+  const activePlayers = revealedBallots(players);
   const actions = <>
     {canControl && <button onClick={onNewRound} style={styles.button}>New Round</button>}
     {onClose && <button onClick={onClose} style={{ ...styles.button, marginLeft: 8 }}>Close</button>}

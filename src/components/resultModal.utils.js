@@ -50,6 +50,13 @@ export function computeMedian(nums) {
     : sorted[mid];
 }
 
+// Reveal removes votes from seats that were absent at that instant.
+// Later presence changes must not affect the results. A replacement keeps
+// the original seat's votes, so never count its retired connection too.
+export function revealedBallots(players) {
+  return Object.values(players || {}).filter(p => p && !p.replacedBy && p.role !== 'pm');
+}
+
 export function computeStats(voteList) {
   const numeric = voteList.filter(v => !isNaN(Number(v.vote))).map(v => Number(v.vote));
   const special = voteList.filter(v => isNaN(Number(v.vote)));

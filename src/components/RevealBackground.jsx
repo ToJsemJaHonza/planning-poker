@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { roundToCard, computeMedian } from './resultModal.utils';
+import { roundToCard, computeMedian, revealedBallots } from './resultModal.utils';
 import { pixel } from './room/styles';
 
 // Compute the card to display on the reveal background. We take the
@@ -14,8 +14,7 @@ function getDisplayCard(players, field) {
   // the round but hasn't voted yet was counted as a literal 0, pulling
   // the displayed median toward zero (and disagreeing with ResultModal,
   // which pre-filters null votes).
-  const nums = Object.values(players)
-    .filter(p => p?.role !== 'pm' && !p?.disconnected)
+  const nums = revealedBallots(players)
     .map(p => p?.[field])
     .filter(v => v != null)
     .map(v => Number(v))

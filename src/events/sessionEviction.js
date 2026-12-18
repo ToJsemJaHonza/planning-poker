@@ -21,6 +21,14 @@ export function claimSession(room, { playerId, playerName, role, deviceId, previ
   const existing = players[playerId];
   if (existing?.name) {
     players[playerId] = { ...existing, disconnected: false };
+    // The pointer that started the selection is gone. A quick reconnect
+    // can beat the remaining clients' cleanup of the interrupted pick.
+    const event = room.meta?.syncedEvent;
+    if (event?.type === 'crownPick' && event.owner === playerId) {
+      const meta = { ...room.meta };
+      delete meta.syncedEvent;
+      return { ...room, players, meta };
+    }
     return { ...room, players };
   }
   if (previousPlayerId && players[previousPlayerId]?.replacedBy) return;
@@ -35,7 +43,21 @@ export function claimSession(room, { playerId, playerName, role, deviceId, previ
     players[oldId] = { ...old, disconnected: true, isLeader: false, replacedBy: playerId };
     if (meta.shameTimer?.holdoutId === oldId) meta.shameTimer = { ...meta.shameTimer, holdoutId: playerId };
     if (meta.roomStartCrowning?.winnerId === oldId) meta.roomStartCrowning = { ...meta.roomStartCrowning, winnerId: playerId };
-    if (meta.pmRoulette?.winnerId === oldId) meta.pmRoulette = { ...meta.pmRoulette, winnerId: playerId };
+    if (meta.pmRoulette?.winnerId === oldId) meta.pmRoulette = {
+      ...meta.pmRoulette, winnerId: playerId,
+      candidateIds: meta.pmRoulette.candidateIds?.map(id => id === oldId ? playerId : id) || [playerId],
+      candidateNames: { ...meta.pmRoulette.candidateNames, [playerId]: playerName },
+    };
+    if (meta.pmRoulette?.manual && meta.pmRoulette.outgoingLeaderId === oldId) {
+      meta.pmRoulette = { ...meta.pmRoulette, outgoingLeaderId: playerId };
+    }
+    const pick = meta.syncedEvent;
+    if (pick?.type === 'crownPick') {
+      // A takeover starts its own scene. A normal bystander reload must
+      // leave the leader's selection and the live target's clock intact.
+      if (oldId !== previousPlayerId || pick.owner === oldId) delete meta.syncedEvent;
+      else if (pick.target === oldId) meta.syncedEvent = { ...pick, target: null, chargeAt: null };
+    }
     // Reload is a continuation; an additional tab is a takeover, even if the
     // old connection is temporarily offline. Both preserve all vote columns.
     if (oldId !== previousPlayerId) {

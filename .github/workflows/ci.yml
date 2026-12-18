@@ -87,7 +87,9 @@ jobs:
   browser-test:
     name: browser-test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Allow for browser installation and the shared-room scenarios on
+    # slower runners. Individual Playwright timeouts stay unchanged.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6

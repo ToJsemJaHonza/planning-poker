@@ -27,8 +27,10 @@ export default function SlotMachineStage({
 
   return (
     <div style={styles.stage} data-cm-stage data-cm-phase={phaseState.phase} data-cm-winner={pmRoulette.winnerId}>
-      {/* Backdrop dim layer */}
+      {/* dimLevel already interpolates both layers on the ceremony clock.
+          A CSS transition would restart on every update and trail the PM. */}
       <div
+        data-cm-backdrop
         style={{
           ...styles.backdrop,
           opacity: phaseState.dimLevel * 0.72,
@@ -37,6 +39,7 @@ export default function SlotMachineStage({
 
       {/* Sepia vignette tint over the grid */}
       <div
+        data-cm-tint
         style={{
           ...styles.sepiaTint,
           opacity: phaseState.dimLevel * 0.5,
@@ -96,14 +99,12 @@ const styles = {
     position: 'absolute',
     inset: 0,
     background: 'rgba(30, 26, 20, 1)',
-    transition: 'opacity 400ms ease-out',
   },
   sepiaTint: {
     position: 'absolute',
     inset: 0,
     background: '#2c1a0a',
     mixBlendMode: 'multiply',
-    transition: 'opacity 400ms ease-out',
   },
   processionText: {
     position: 'absolute',

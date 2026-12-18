@@ -220,7 +220,7 @@ const styles = {
   chipDone: {
     background: '#e8dcb8',
     color: '#3a3020',
-    borderColor: '#8a7d55',
+    border: '3px solid #8a7d55',
     boxShadow: '2px 2px 0 #6a5d3b',
   },
   chipActive: {

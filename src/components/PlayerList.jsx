@@ -17,6 +17,7 @@ import { useEntranceDirector } from '../events/useEntranceDirector';
  * at the Room level from the canonical `crownOwnership` object.
  */
 export default function PlayerList({
+  pass,
   players, phase, currentPlayer, splitMode,
   syncedEvent, fireSyncedEvent, isLeader,
   createdAt = 0, pmRoulette = null, phaseState = null,
@@ -24,7 +25,7 @@ export default function PlayerList({
   allVoted = false, stage = null, roomCode = null,
 }) {
   const gridRef = useRef(null);
-  useGridLayout(stage, gridRef);
+  useGridLayout(stage, gridRef, players, pass ? 'picking' : phase, splitMode, pmRoulette?.outgoingLeaderId, isLeader);
   const {
     activePlayers,
     leavingPlayers,
@@ -55,7 +56,7 @@ export default function PlayerList({
 
       <div ref={gridRef} data-player-grid style={styles.grid}>
         {activePlayers.map((m) => (
-          <PlayerCard key={m.id + m.keySuffix} model={m} />
+          <PlayerCard key={m.id + m.keySuffix} model={m} pass={pass} />
         ))}
 
         {leavingPlayers.map((m) => (

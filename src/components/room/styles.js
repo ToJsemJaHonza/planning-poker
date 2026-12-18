@@ -10,7 +10,7 @@ export const pixel = "'Press Start 2P', monospace";
  * Padding sources:
  *   - Active entrance cinematic (Train / DBB pipeline) — generous 380px
  *     reserve so the cinematic doesn't visually overlap the player grid.
- *   - PM role — only the PM sprite at the bottom, no picker. ~80px.
+ *   - PM role — the sprite and, for the current manager, the status bar.
  *   - Leader player — picker + leader status bar.
  *   - Plain player — picker only.
  *
@@ -28,7 +28,7 @@ export const pixel = "'Press Start 2P', monospace";
  */
 export function computeRoomPaddingBottom({ hasEntrance, isPM, canControl, splitMode }) {
   if (hasEntrance) return '380px';
-  if (isPM) return '80px';
+  if (isPM) return canControl ? '120px' : '80px';
   if (canControl) return splitMode ? '280px' : '240px';
   return splitMode ? '220px' : '190px';
 }

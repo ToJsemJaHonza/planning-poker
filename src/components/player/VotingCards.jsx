@@ -70,17 +70,19 @@ function useCardFlip(phase, staggerMs) {
   const motionMode = useMotionMode();
   // If mounted with phase=revealed (late join, tests), skip directly to 'done'
   const [flipStage, setFlipStage] = useState(phase === 'revealed' ? 'done' : 'idle');
-  const initiallyRevealed = useRef(phase === 'revealed');
+  const settled = useRef(phase === 'revealed');
   const staggerRef = useRef(staggerMs);
   staggerRef.current = staggerMs;
 
   useEffect(() => {
     if (phase !== 'revealed') {
-      initiallyRevealed.current = false;
+      settled.current = false;
       setFlipStage('idle');
       return;
     }
-    if (initiallyRevealed.current || motionMode !== 'full') {
+    // A preference change can finish a reveal, never rewind it.
+    if (settled.current || motionMode !== 'full') {
+      settled.current = true;
       setFlipStage('done');
       return;
     }
@@ -88,6 +90,7 @@ function useCardFlip(phase, staggerMs) {
     const delay = staggerRef.current;
     const update = (deadline = 0) => {
       const elapsed = Math.max(deadline, Date.now() - origin) - delay;
+      if (elapsed >= 700) settled.current = true;
       setFlipStage(elapsed < 0 ? 'idle' : elapsed < 250 ? 'flip-out' : elapsed < 500 ? 'flip-in' : elapsed < 700 ? 'bounce' : 'done');
     };
     update();

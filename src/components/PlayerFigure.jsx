@@ -493,6 +493,15 @@ export function computePlayerShadow(
   }
 
   applyDetails(grid, h, sk);
+  if (pose === 'volunteer') {
+    const shirt = pick(h, 6, SHIRT_COLORS);
+    for (const x of [1, 10]) {
+      grid[4][x] = grid[5][x] = sk;
+      grid[6][x] = shirt;
+      grid[7][x === 1 ? 2 : 9] = shirt;
+      grid[8][x === 1 ? 2 : 9] = _;
+    }
+  }
 
   // Apply stress effects last so decorative highlights cannot erase sweat/fire.
   if (stressStage > 0) {

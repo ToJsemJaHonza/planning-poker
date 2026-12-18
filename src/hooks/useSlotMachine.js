@@ -17,7 +17,6 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   currentPhaseRow,
   phaseTableFor,
-  totalDurationFor,
   precomputeReelOrders,
 } from '../events/slotMachine';
 import { shallowEqual } from '../engine/shallowEqual';
@@ -26,7 +25,6 @@ import { useAnimationLoop } from '../engine/useAnimationLoop';
 
 
 const SKIP_AFTER_MS = 2000;
-const DRIFT_TOLERANCE_MS = 500;
 
 // ---------------------------------------------------------------------------
 // The hook
@@ -45,7 +43,6 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
   const onCeremonyCompleteRef = useRef(onCeremonyComplete);
   const promotedRef = useRef(false);
   const completedRef = useRef(false);
-  const skipOffsetRef = useRef(0);
   const contextRef = useRef(null);
 
   const playersRef = useRef(players);
@@ -58,7 +55,6 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
   useEffect(() => {
     promotedRef.current = false;
     completedRef.current = false;
-    skipOffsetRef.current = 0;
   }, [ceremony?.ceremonyId]);
 
   // Precompute context once per ceremony (stable across ticks).
@@ -69,10 +65,10 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
       && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const table = phaseTableFor({
-      wasCompressed: !!ceremony.wasCompressed,
-      reducedMotion,
-    });
+    const roomTable = ceremony.manual && !ceremony.outgoingLeaderHadCrown
+      ? [{ phase: 'crownDelivery', startAt: 0, duration: 5000 }, { phase: 'done', startAt: 5000, duration: 0 }]
+      : phaseTableFor({ wasCompressed: !!ceremony.wasCompressed, reducedMotion: false });
+    const table = reducedMotion ? phaseTableFor({ reducedMotion }) : roomTable;
 
     const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 900;
@@ -88,6 +84,7 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
       ceremony,
       reelOrders,
       table,
+      roomTable,
       reducedMotion,
       winnerIndexInReel2,
       nearMissIndexInReel2,
@@ -102,46 +99,17 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ceremony?.ceremonyId]);
 
-  // Check for stale ceremony — jump to done if too late to play.
-  const staleChecked = useRef(false);
-  useEffect(() => {
-    staleChecked.current = false;
-  }, [ceremony?.ceremonyId]);
-
-  useEffect(() => {
-    if (!ceremony || staleChecked.current) return;
-    staleChecked.current = true;
-
-    const table = phaseTableFor({
-      wasCompressed: !!ceremony.wasCompressed,
-      reducedMotion: typeof window !== 'undefined'
-        && typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    });
-    const totalDuration = totalDurationFor(table);
-    const clientElapsedAtObservation = Date.now() - (ceremony.startedAt || Date.now());
-
-    if (clientElapsedAtObservation > totalDuration + DRIFT_TOLERANCE_MS) {
-      setPhaseState({ ...IDLE_STATE, phase: 'done' });
-      if (!completedRef.current) {
-        completedRef.current = true;
-        Promise.resolve().then(() => onCeremonyCompleteRef.current?.());
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ceremony?.ceremonyId]);
-
   // The animation tick — called every frame by useAnimationLoop.
-  const ceremonyTick = useCallback((rawElapsed) => {
+  const ceremonyTick = useCallback((elapsed) => {
     const ctx = contextRef.current;
     if (!ctx || !ceremony) return;
 
-    const elapsed = rawElapsed + skipOffsetRef.current;
-    const { table } = ctx;
+    // The local animation may finish early. Shared writes follow the
+    // full room timeline, including on the synchronous late-join tick.
+    const row = currentPhaseRow(ctx.roomTable, elapsed);
 
     // Fire leader-promote at crownDelivery t=1500ms.
     if (!promotedRef.current) {
-      const row = currentPhaseRow(table, elapsed);
       if (row.phase === 'crownDelivery') {
         const phaseEl = elapsed - row.startAt;
         if (phaseEl >= 1500) {
@@ -158,6 +126,12 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
       }
     }
 
+    if (row.phase === 'done' && !completedRef.current) {
+      completedRef.current = true;
+      onCeremonyCompleteRef.current?.();
+    }
+    if (ctx.localDone) return;
+
     // Inject live players on each tick so crown removal/delivery resolve
     // positions from the current grid, not the frozen ceremony snapshot.
     ctx.players = playersRef.current;
@@ -170,19 +144,15 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
     const nextState = computePhaseState(elapsed, ceremony, ctx);
     setPhaseState((prev) => (shallowEqual(prev, nextState) ? prev : nextState));
 
-    if (nextState.phase === 'done' && !completedRef.current) {
-      completedRef.current = true;
-      try { onCeremonyCompleteRef.current?.(); } catch (err) {
-        console.error('[useSlotMachine] ceremony complete callback failed', err);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ceremony?.ceremonyId]);
+    ctx.localDone = nextState.phase === 'done';
+    // A refresh can replace a player ID without changing the ceremony ID.
+    // useAnimationLoop updates the callback without restarting the clock.
+  }, [ceremony, stage]);
 
   // Idle state when no ceremony.
   useEffect(() => {
     if (!ceremony) setPhaseState(IDLE_STATE);
-  }, [ceremony?.ceremonyId]);
+  }, [ceremony]);
 
   // Drive the ceremony with useAnimationLoop (rAF-based).
   useAnimationLoop(
@@ -190,39 +160,21 @@ export function useSlotMachine(ceremony, { onLeaderPromote, onCeremonyComplete, 
     ceremony?.startedAt,
   );
 
-  // Skip keybind (Escape) — gated on elapsed > 2000ms.
+  // Escape finishes this viewer's visuals only. The room clock must keep
+  // ticking even if everyone skips, or promotion would never be committed.
   useEffect(() => {
-    if (!ceremony) return;
-
-    const table = contextRef.current?.table;
-    if (!table) return;
-    const totalDuration = totalDurationFor(table);
+    if (!ceremony || ceremony.manual || contextRef.current?.reducedMotion) return;
 
     const onKeyDown = (e) => {
-      if (e.key !== 'Escape') return;
-      const rawElapsed = Date.now() - (ceremony.startedAt || Date.now());
-      const elapsed = rawElapsed + skipOffsetRef.current;
-      if (elapsed < SKIP_AFTER_MS) return;
-
-      const cabinetOutStart = table.find((r) => r.phase === 'cabinetOut')?.startAt ?? 0;
-      const doneStart = table.find((r) => r.phase === 'done')?.startAt ?? totalDuration;
-
-      if (elapsed >= cabinetOutStart) {
-        skipOffsetRef.current = (doneStart - 50) - rawElapsed;
-      } else {
-        skipOffsetRef.current = cabinetOutStart - rawElapsed;
-      }
-      if (!promotedRef.current) {
-        promotedRef.current = true;
-        try { onLeaderPromoteRef.current?.(); } catch (err) {
-          console.error('[useSlotMachine] skip-promote failed', err);
-        }
-      }
+      const ctx = contextRef.current;
+      if (e.key !== 'Escape' || e.defaultPrevented || !ctx || ctx.localDone) return;
+      if (Date.now() - ceremony.startedAt < SKIP_AFTER_MS) return;
+      ctx.localDone = true;
+      setPhaseState({ ...IDLE_STATE, phase: 'done' });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ceremony?.ceremonyId]);
+  }, [ceremony]);
 
   return phaseState;
 }

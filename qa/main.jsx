@@ -21,7 +21,7 @@ if (mode !== 'full') {
 const players = Object.fromEntries(names.slice(0, Number(params.get('count') || 4)).map((name, i) => [
   `qa-${i}`, { name, role: i === 0 ? role : 'player', isLeader: i === 0, joinedAt: Date.now() - 60000 + i },
 ]));
-__mock.setStore({ '.info': { connected: true }, rooms: { [code]: {
+if (!params.has('shared')) __mock.setStore({ '.info': { connected: true }, rooms: { [code]: {
   meta: { phase: 'voting', task: 'Browser animation QA', createdAt: Date.now(), roomStartCrowned: true }, players,
 } } });
 

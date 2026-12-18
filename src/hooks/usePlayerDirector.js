@@ -28,6 +28,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { useMotionMode } from '../engine/useMotionMode';
 import { computePlayerGridPosition } from '../engine/gridPosition';
 import { SPRITE_W } from '../engine/characterLayout';
+import { startAction } from '../engine/character';
+import { easeOut } from '../engine/motionStyle';
 import { hashDir } from '../components/playerList.utils';
 import { buildVisibleRoster } from '../engine/visibleRoster';
 
@@ -131,6 +133,7 @@ function slotCenter(index, count, vw) {
  * the canonical `crownOwnership` object; we don't mirror it into characters.
  */
 export function usePlayerDirector({
+  selecting = false,
   stage,
   players,
   pmRoulette = null,
@@ -184,7 +187,9 @@ export function usePlayerDirector({
   // ── Structural lifecycle: create / remove / reshuffle on id-set change ──
   const knownIdsRef = useRef(new Set());
 
-  useEffect(() => {
+  // A late client's first cinematic tick can already be past the door.
+  // Create the sprite before child passive effects hand it to the director.
+  useLayoutEffect(() => {
     if (!stage) return;
     const currentSet = new Set(liveIds);
     const gridCount = sortedPlayers.length;
@@ -194,6 +199,12 @@ export function usePlayerDirector({
       const charId = `player-${id}`;
       if (!stage.has(charId)) {
         const data = lastDataRef.current[id] || { name: id };
+        // A refresh replaces a connection, not a person. Cancel any exit
+        // already in progress, except a ghost owned by the BONK director.
+        if (data.previousId) {
+          const previous = stage.get(`player-${data.previousId}`);
+          if (previous && !previous.evictionControlled) stage.remove(previous.id);
+        }
         const displayName = data.name || id;
         const dir = safeHashDir(displayName).dir;
         const index = indexById.get(id) ?? 0;
@@ -214,7 +225,8 @@ export function usePlayerDirector({
         const alreadyWalkedIn = hasWalkedInThisSession(roomCode, charId);
         const joinedAt = typeof data.joinedAt === 'number' ? data.joinedAt : 0;
         const age = Date.now() - joinedAt;
-        const isFreshJoin = motionMode !== 'reduced' && !alreadyWalkedIn && joinedAt > 0 && age >= 0 && age <= JOIN_WINDOW_MS;
+        const isFreshJoin = !selecting && !data.previousId && motionMode !== 'reduced' && !alreadyWalkedIn
+          && joinedAt > 0 && age >= 0 && age <= JOIN_WINDOW_MS;
         const startX = isFreshJoin ? offscreenX(dir, vw) : target.x;
         stage.add({
           id: charId,
@@ -270,8 +282,6 @@ export function usePlayerDirector({
       const charId = `player-${id}`;
       const char = stage.get(charId);
       if (!char || char.evictionControlled) continue;
-      // Skip characters still walking in from offscreen; they'll land on
-      // their up-to-date slot via the join walkTo above.
       const target = stage.getSlot(id) || slotCenter(i, sortedPlayers.length, vw);
       if (motionMode === 'reduced') { char.teleport(target); continue; }
       if (char.entranceWalking) continue;
@@ -286,19 +296,29 @@ export function usePlayerDirector({
       const dx = target.x - char.position.x;
       const dy = target.y - char.position.y;
       const distance = Math.hypot(dx, dy);
-      if (distance > 0.1) {
-        const action = char.action || char.queue.find(a => a.type === 'walkTo');
-        const aiming = action?.type === 'walkTo' && Math.abs(action.x - target.x) < 0.1 && Math.abs(action.y - target.y) < 0.1;
-        if (!aiming) {
-          const duration = Math.max(RESHUFFLE_MS, Math.min(3000, Math.round(distance * SPEED_MS_PER_PX)));
-          char.interrupt();
-          char.walkTo({ x: target.x, y: target.y, duration });
-        }
+      const action = char.action || char.queue.find(a => a.type === 'walkTo');
+      const aiming = action?.type === 'walkTo' && Math.abs(action.x - target.x) < 0.1 && Math.abs(action.y - target.y) < 0.1;
+      if (aiming && (!selecting || action.duration <= 380)) continue;
+      if (distance <= 0.1) {
+        if (action?.type === 'walkTo' && !aiming) char.interrupt();
+        continue;
+      }
+      const duration = selecting ? 380 : Math.max(RESHUFFLE_MS, Math.min(3000, Math.round(distance * SPEED_MS_PER_PX)));
+      const walk = { x: target.x, y: target.y, duration };
+      if (char.action?.type === 'walkTo' && action.lastTickAt != null) {
+        // While dragging a window, repeatedly starting the cubic ease-in
+        // from rest freezes the avatar and its feet. Continue from the
+        // last rendered frame and ease into the moving destination.
+        startAction(char, { ...walk, type: 'walkTo', easing: easeOut,
+          gaitStartedAt: action.gaitStartedAt ?? action.startedAt }, action.lastTickAt);
+      } else {
+        char.interrupt();
+        char.walkTo(walk);
       }
     }
 
     knownIdsRef.current = currentSet;
-  }, [liveIds, sortedPlayers, pmRoulette?.outgoingLeaderId, indexById, stage, hiddenPlayers, vw, layoutVersion, motionMode, roomCode]);
+  }, [liveIds, sortedPlayers, pmRoulette?.outgoingLeaderId, indexById, stage, hiddenPlayers, vw, layoutVersion, motionMode, roomCode, selecting]);
 
   // ── Outgoing-leader walk-off (post-ceremony) ─────────────────────────────
   //
