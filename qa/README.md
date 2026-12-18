@@ -281,3 +281,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   Removing the hovered button can skip pointerleave. Clear the stored
   target when it disconnects and bind release events to that candidate.
   Three-window tests verified a clean return, fresh hover and cancellation.
+
+- **Continuous resize** — A 144 px shift used to move the avatar by just
+  1.7 px before the resize stopped. Redirect an ongoing walk from the last
+  rendered position without restarting the gait. Drive twelve desktop size
+  changes in three windows, check progress during the drag and alignment
+  afterward. Passed in all engines.

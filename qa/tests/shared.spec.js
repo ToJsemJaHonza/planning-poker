@@ -633,3 +633,28 @@ test('fast hover switches and a returning candidate never restore an old charge'
   await host.keyboard.press('Escape');
   await onAll(pages, page => expect(page.locator('[data-chosen], .charging')).toHaveCount(0));
 });
+
+test('continuous desktop resizing keeps players moving toward their seats', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host] = pages;
+  // Finish fresh entrances together before moving the window edge.
+  await pass(host).click();
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(2));
+  await button(host, 'Cancel').click();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-candidate]')).toHaveCount(0);
+    const id = await page.getByTestId('player-Alice').getAttribute('data-player-id');
+    const sprite = page.locator('[data-character-id="player-' + id + '"]');
+    const slot = page.locator('[data-figure-placeholder="' + id + '"]');
+    const x = async locator => (await locator.boundingBox()).x;
+    await expect.poll(async () => Math.abs(await x(sprite) - await x(slot))).toBeLessThan(1);
+    const start = await x(sprite);
+    for (let step = 1; step <= 12; step++) {
+      await page.setViewportSize({ width: 1280 + step * 24, height: 720 });
+      await page.waitForTimeout(65);
+    }
+    const distance = await x(sprite) - start;
+    expect(distance, 'during a 144px shift the avatar must move before resizing stops').toBeGreaterThan(45);
+    await expect.poll(async () => Math.abs(await x(sprite) - await x(slot))).toBeLessThan(1);
+  });
+});

@@ -213,11 +213,10 @@ export function tickCharacter(char, now) {
     }
   }
 
-  // Walk-frame stepping — deterministic from action.startedAt. No hidden
-  // counter state; resets implicitly when a new walkTo begins and clears
-  // when the character stops.
+  // Keep the step cycle independent of adjustments to the destination.
   if (char.action?.type === ACTION_TYPES.WALK_TO) {
-    const since = Math.max(0, now - char.action.startedAt);
+    char.action.lastTickAt = now;
+    const since = Math.max(0, now - (char.action.gaitStartedAt ?? char.action.startedAt));
     char.walkFrame = Math.floor(since / WALK_FRAME_MS) % 2;
   }
 }
