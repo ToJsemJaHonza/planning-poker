@@ -71,6 +71,18 @@ describe('useRoom', () => {
   });
 
   describe('Voting mechanics', () => {
+    it('does not accept stale card actions from a PM-only seat', async () => {
+      const { result } = renderHook(() => useRoom('ROOMPM', 'pm', 'Honza', 'pm'));
+      await waitFor(() => expect(result.current.connected).toBe(true));
+      act(() => {
+        result.current.castVote('5');
+        result.current.castVoteFe('3');
+        result.current.castVoteBe('13');
+      });
+      const pm = __mock.getStore().rooms.ROOMPM.players.pm;
+      expect([pm.vote, pm.voteFe, pm.voteBe]).toEqual([null, null, null]);
+    });
+
     it('castVote writes the vote to the player', async () => {
       const { result } = renderHook(() => useRoom('ROOMV', 'alice-id', 'Alice', 'player'));
       await waitFor(() => expect(result.current.connected).toBe(true));
@@ -445,7 +457,7 @@ describe('useRoom', () => {
   describe('Duplicate player names', () => {
     it('two players with the same display name coexist as separate entries', async () => {
       // Two Honzas, two different playerIds
-      const honza1 = renderHook(() => useRoom('DUP1', 'honza-id-1', 'Honza', 'pm'));
+      const honza1 = renderHook(() => useRoom('DUP1', 'honza-id-1', 'Honza', 'player'));
       await waitFor(() => expect(honza1.result.current.isLeader).toBe(true));
 
       const honza2 = renderHook(() => useRoom('DUP1', 'honza-id-2', 'Honza', 'player'));

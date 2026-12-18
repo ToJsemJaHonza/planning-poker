@@ -300,3 +300,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   reveal used to paint a question mark in place of a visible 8. Keep
   a flip settled through preference changes until voting starts again.
   Watched the card in all three windows and verified all engines.
+
+- **Identical display names** — Two Honza windows have distinct device
+  profiles. They vote 5 and 13 concurrently, both cards remain distinct
+  on reveal and the observing manager has no picker. The companion hook
+  check rejects stale card actions from a PM-only seat. All engines passed.

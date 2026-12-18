@@ -20,8 +20,8 @@ async function profileWindow(context, profile) {
   return page;
 }
 
-async function lobby(context, name, { width = 1280, query = '' } = {}) {
-  const page = await profileWindow(context, name);
+async function lobby(context, name, { width = 1280, query = '', profile = name } = {}) {
+  const page = await profileWindow(context, profile);
   await page.setViewportSize({ width, height: 720 });
   await page.goto('./?app&shared' + query);
   await page.getByPlaceholder('Your name...').fill(name);
@@ -712,5 +712,23 @@ test('restoring motion cannot turn a revealed card face down', async ({ context 
   await onAll(pages, async page => {
     expect(await page.evaluate(() => window.cardFrames)).not.toContain('?');
     await expect(page.getByTestId('player-Bob').locator('.card-flip-container > div')).toHaveText('8');
+  });
+});
+
+test('same-name voters keep independent cards while a manager only observes ballots', async ({ context }) => {
+  const [host, first, second] = await Promise.all([
+    lobby(context, 'Host'), lobby(context, 'Honza', { profile: 'first' }), lobby(context, 'Honza', { profile: 'second' }),
+  ]);
+  const code = await create(host);
+  await onAll([first, second], page => join(page, code));
+  await expect(host.locator('[data-card-picker]')).toHaveCount(0);
+  await Promise.all([button(first, '5').click(), button(second, '13').click()]);
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (2/2)');
+  await button(host, 'Reveal Cards').click();
+  await onAll([host, first, second], async page => {
+    await expect(page.getByRole('dialog')).toBeVisible();
+    const cards = page.getByTestId('player-Honza').locator('.card-flip-container > div');
+    await expect(cards).toHaveCount(2);
+    expect((await cards.allTextContents()).sort()).toEqual(['13', '5']);
   });
 });
