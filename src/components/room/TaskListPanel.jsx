@@ -322,7 +322,7 @@ const styles = {
   },
   itemActive: {
     background: '#fff3c2',
-    borderColor: '#d4a853',
+    border: '3px solid #d4a853',
   },
   itemDone: {
     background: '#eae2cf',

@@ -270,3 +270,8 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   transaction as the vote. An old 21 used to turn an already revealed 3
   into 13. All three windows must retain 3. After a switch, only a new
   vote for the current task counts. Passed in all three engines.
+
+- **Repeated task switches** — When switching with Enter then Space,
+  inactive rows took on the text color as a border. Keep the existing
+  three-pixel gold and neutral borders on every transition. Checked both
+  computed colors and all three windows' active tasks in each engine.

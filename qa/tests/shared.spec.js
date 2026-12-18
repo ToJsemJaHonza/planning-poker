@@ -229,6 +229,8 @@ test('leader switches tasks with Tab, Enter and Space for everyone', async ({ co
     await host.keyboard.press('Tab');
     await expect(button(host, 'Select ' + name)).toBeFocused({ timeout: 1500 });
     await host.keyboard.press(key);
+    await expect(host.locator('[data-task-item-active="true"]')).toHaveCSS('border-top-color', 'rgb(212, 168, 83)');
+    await expect(host.locator('[data-task-item-active="false"]')).toHaveCSS('border-top-color', 'rgb(208, 196, 174)', { timeout: 1200 });
     await onAll(pages, async page => {
       await expect(page.locator('[data-task-chip-active="true"]')).toContainText(name);
       await expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)');
