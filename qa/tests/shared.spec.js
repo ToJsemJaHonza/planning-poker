@@ -546,3 +546,66 @@ test('crowded rooms keep the last row selectable and update only the charged pos
     expect(await pixels(page, 21) === idle).toBe(true);
   });
 });
+
+// Simulate the short window in which a peer still sees a card picker
+// after another client has already committed a phase or task change.
+// Only the incoming QA notification is delayed. Writes still use IDB.
+async function delayPeerUpdates(context) {
+  await context.addInitScript(() => {
+    window.BroadcastChannel = class extends BroadcastChannel {
+      set onmessage(listener) {
+        super.onmessage = event => {
+          if (window.holdRoomUpdates) window.resumeRoomUpdates = () => {
+            window.holdRoomUpdates = false;
+            listener(event);
+          };
+          else listener(event);
+        };
+      }
+    };
+  });
+}
+
+test('a late click cannot change a result already revealed by the leader', async ({ context }) => {
+  await delayPeerUpdates(context);
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await button(alice, '3').click();
+  await button(bob, '3').click();
+  await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (2/2)'));
+  await alice.evaluate(() => { window.holdRoomUpdates = true; });
+  await button(host, 'Reveal Cards').click();
+  const result = page => page.getByRole('dialog').locator('strong');
+  await expect(result(bob)).toHaveText('3');
+  await button(alice, '21').click();
+  await alice.evaluate(() => window.resumeRoomUpdates());
+  await expect(result(alice)).toHaveText('3', { timeout: 3500 });
+  await onAll(pages, page => expect(result(page)).toHaveText('3'));
+});
+
+test('a late click for the previous task cannot vote on the next one', async ({ context }) => {
+  await delayPeerUpdates(context);
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await button(host, '+ Add tasks').click();
+  await host.locator('[data-task-title-input]').fill('Alpha');
+  await button(host, '+ Add row').click();
+  await host.locator('[data-task-title-input]').last().fill('Beta');
+  await button(host, 'Save').click();
+  const active = page => page.locator('[data-task-chip-active="true"]');
+  await onAll(pages, page => expect(active(page)).toContainText('Alpha'));
+  await alice.evaluate(() => { window.holdRoomUpdates = true; });
+  await host.locator('[data-task-panel-toggle]').focus();
+  await host.keyboard.press('Tab');
+  await expect(button(host, 'Select Beta')).toBeFocused();
+  await host.keyboard.press('Enter');
+  await expect(active(bob)).toContainText('Beta');
+  await expect(active(alice)).toContainText('Alpha');
+  await button(alice, '13').click();
+  await alice.evaluate(() => window.resumeRoomUpdates());
+  await expect(active(alice)).toContainText('Beta');
+  await button(bob, '5').click();
+  await expect(button(bob, '5')).toHaveAttribute('aria-pressed', 'true');
+  await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (1/2)', { timeout: 2000 }));
+  await expect(button(alice, '13')).toHaveAttribute('aria-pressed', 'false');
+});

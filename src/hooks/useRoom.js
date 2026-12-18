@@ -152,7 +152,7 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   const [leaderChangedAt, setLeaderChangedAt] = useState(0);
   const [roomStartCrowning, setRoomStartCrowning] = useState(null);
   // Sticky "the one-time first-leader coronation already ran" flag.
-  // Set by `cleanupPayload` in useRoomStartCrowning once the mini-ceremony
+  // Set by useRoomStartCrowning once the mini-ceremony
   // completes; read by the trigger effect to suppress a re-fire after a
   // page refresh.
   const [roomStartCrowned, setRoomStartCrowned] = useState(false);
@@ -529,23 +529,23 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
     }
   }, [playerCount, roomCode]);
 
-  const castVote = useCallback((value) => {
+  const activeTaskId = taskList?.activeId ?? null;
+  const writeVote = useCallback((field, value) => {
     if (!roomCode || !playerId || phase !== 'voting' || revokedRef.current) return;
-    safeWrite(runTransaction(ref(db, `rooms/${roomCode}/players/${playerId}`), p =>
-      p && !p.replacedBy ? { ...p, vote: value } : undefined));
-  }, [roomCode, playerId, phase]);
-
-  const castVoteFe = useCallback((value) => {
-    if (!roomCode || !playerId || phase !== 'voting' || revokedRef.current) return;
-    safeWrite(runTransaction(ref(db, `rooms/${roomCode}/players/${playerId}`), p =>
-      p && !p.replacedBy ? { ...p, voteFe: value } : undefined));
-  }, [roomCode, playerId, phase]);
-
-  const castVoteBe = useCallback((value) => {
-    if (!roomCode || !playerId || phase !== 'voting' || revokedRef.current) return;
-    safeWrite(runTransaction(ref(db, `rooms/${roomCode}/players/${playerId}`), p =>
-      p && !p.replacedBy ? { ...p, voteBe: value } : undefined));
-  }, [roomCode, playerId, phase]);
+    // A card can still be clickable while a reveal, task switch or mode
+    // change is in transit. Recheck the room on every transaction retry.
+    safeWrite(runTransaction(ref(db, `rooms/${roomCode}`), room => {
+      const meta = room?.meta;
+      const player = room?.players?.[playerId];
+      if (revokedRef.current || !player || player.disconnected || player.replacedBy
+        || player.role === 'pm' || meta?.phase !== 'voting'
+        || (meta.taskList?.activeId ?? null) !== activeTaskId || !!meta.splitMode !== splitMode) return;
+      return { ...room, players: { ...room.players, [playerId]: { ...player, [field]: value } } };
+    }));
+  }, [roomCode, playerId, phase, activeTaskId, splitMode]);
+  const castVote = useCallback(value => writeVote('vote', value), [writeVote]);
+  const castVoteFe = useCallback(value => writeVote('voteFe', value), [writeVote]);
+  const castVoteBe = useCallback(value => writeVote('voteBe', value), [writeVote]);
 
   const revealCards = useCallback(async () => {
     if (!roomCode || !isLeader || revokedRef.current) return;

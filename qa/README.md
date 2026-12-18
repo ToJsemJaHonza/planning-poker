@@ -263,3 +263,10 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   reserve for managers with controls. Scroll to the bottom during selection
   and check at least 8 px between tags and PM in all three windows. Verified
   with 24 seats in Chromium, Firefox and WebKit.
+
+- **Delayed votes** — Hold only Alice's incoming QA notifications while
+  the leader reveals or switches tasks. Her old picker can still receive a
+  click. Revalidate phase, active task, split mode and seat in the same room
+  transaction as the vote. An old 21 used to turn an already revealed 3
+  into 13. All three windows must retain 3. After a switch, only a new
+  vote for the current task counts. Passed in all three engines.
