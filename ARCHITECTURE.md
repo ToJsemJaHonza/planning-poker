@@ -172,6 +172,16 @@ Shared constants:
 
 These are application checks in an account-free room. See [multi-window QA](qa/README.md) for the behavior expected across clients.
 
+#### Reveal and attendance
+
+The leader closes voting in a room transaction that clears the three vote fields
+on offline, replaced and PM-only seats. This freezes the eligible cards using
+the existing player records. Before reveal, counts follow live presence.
+After reveal, `revealedBallots` deliberately ignores subsequent disconnects.
+The dialog, animated numbers and backlog scoring all use that same set.
+Keep disconnected seats until reset and count replacement chains only once.
+The next round or an active task change clears all three fields for every seat.
+
 ### 2.2 Synced events
 
 `fireSyncedEvent({ type, ... }, durationMs)` is the single channel for visual events that must be seen by **every** client:

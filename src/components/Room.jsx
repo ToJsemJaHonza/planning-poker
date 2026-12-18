@@ -248,7 +248,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
   const closeResult = useCallback(() => setResultView('dismissed'), []);
 
   const handleReveal = async () => {
-    await revealCards();
+    if (await revealCards() === false) return;
     if (Math.random() < 0.01) {
       fireSyncedEvent({ type: 'chicken' }, 3500);
     }

@@ -48,6 +48,7 @@ It's also **completely free and self-hostable** — no vendor lock-in, no per-se
 | **Task selection** | In Tasks, the leader can select a pending task with the mouse or use Tab and Enter or Space. Switching tasks clears the votes. |
 | **FE/BE Split mode** | Special round where the team votes separately for frontend and backend effort. |
 | **Results** | Verdict (Perfect match! / Good match / Some spread / Big spread!), median rounded to the nearest card, vote histogram. |
+| **Locked votes** | Reveal includes votes from connected participants. Joining, leaving or refreshing afterward keeps the same results and task scores, including FE/BE. |
 | **Celebration** | When everyone votes with real estimates, the status bar glows, sparkles burst, and the reveal button pulses. |
 | **Shame Timer** | Last voter gets progressively pressured — trembling avatar, sweat drops, stress meter, and floating text escalating over 5 stages. |
 | **Room sharing** | Create a room, get a 6-character code, share the link. `?room=CODE` in the URL for instant join. |

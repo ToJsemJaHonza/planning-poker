@@ -732,3 +732,60 @@ test('same-name voters keep independent cards while a manager only observes ball
     expect((await cards.allTextContents()).sort()).toEqual(['13', '5']);
   });
 });
+
+test('the reveal locks attendance through reconnect, reload and task scoring', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await button(host, '+ Add tasks').click();
+  await host.locator('[data-task-title-input]').fill('Fixed result');
+  await button(host, 'Save').click();
+  await onAll(pages, page => expect(page.locator('[data-task-chip]')).toHaveCount(1));
+  await Promise.all([button(alice, '3').click(), button(bob, '21').click()]);
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (2/2)');
+  await button(host, 'Reveal Cards').click();
+  const result = page => page.getByRole('dialog').locator('strong');
+  await onAll(pages, page => expect(result(page)).toHaveText('13'));
+  await bob.goBack();
+  await onAll([host, alice], async page => {
+    await expect(page.getByTestId('player-Bob')).toHaveCount(0);
+    await expect(result(page)).toHaveText('13', { timeout: 1500 });
+    await expect(page.locator('[data-result-bar]')).toHaveCount(2);
+    await expect(page.locator('.reveal-number').first()).toHaveText('13');
+  });
+  await alice.reload();
+  await expect(result(alice)).toHaveText('13');
+  await button(host.getByRole('dialog'), 'New Round').click();
+  await onAll([host, alice], page => expect(page.locator('[data-task-chip-score]')).toHaveText('13'));
+  await bob.goForward();
+  await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)'));
+});
+
+test('split reveal omits absent voters and keeps both columns when a voter leaves later', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await button(host, '✂ Split').click();
+  await onAll([alice, bob], page => expect(page.locator('[data-split-picker]')).toBeVisible());
+  const vote = async (page, fe, be) => {
+    const rows = page.locator('[data-split-row]');
+    await button(rows.first(), fe).click();
+    await button(rows.last(), be).click();
+  };
+  await Promise.all([vote(alice, '3', '13'), vote(bob, '21', '?')]);
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (2/2) FE/BE');
+  await bob.goBack();
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (1/1) FE/BE');
+  await button(host, 'Reveal Cards').click();
+  const results = page => page.getByRole('dialog').locator('strong');
+  await expect(results(host)).toHaveText(['3', '13']);
+  await bob.goForward();
+  await onAll(pages, async page => {
+    await expect(page.getByTestId('player-Bob')).toBeVisible();
+    await expect(results(page)).toHaveText(['3', '13'], { timeout: 3200 });
+    await expect(page.getByRole('dialog')).not.toContainText('? Bob');
+  });
+  await alice.goBack();
+  await onAll([host, bob], async page => {
+    await expect(page.getByTestId('player-Alice')).toHaveCount(0);
+    await expect(results(page)).toHaveText(['3', '13']);
+  });
+});

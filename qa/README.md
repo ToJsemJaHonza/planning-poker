@@ -305,3 +305,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   profiles. They vote 5 and 13 concurrently, both cards remain distinct
   on reveal and the observing manager has no picker. The companion hook
   check rejects stale card actions from a PM-only seat. All engines passed.
+
+- **Lock attendance at reveal** — With votes 3 and 21, the rounded median
+  must stay 13 if the second voter leaves after reveal. Check the histogram,
+  animated numbers, a reload and the recorded score. In split mode, a voter
+  who left before reveal cannot add 21 or ? by returning. The remaining 3/13
+  stays locked when its owner leaves later. Verified in all three engines.

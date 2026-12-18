@@ -7,7 +7,7 @@ import {
   nonPmCandidatesSorted,
   SCHEMA_VERSION,
 } from '../events/slotMachine';
-import { computeStats, roundToCard } from '../components/resultModal.utils';
+import { computeStats, roundToCard, revealedBallots } from '../components/resultModal.utils';
 import { normalizeUrl } from '../components/urls.utils';
 import { connectionErrorMessage } from '../engine/connectionError';
 import { claimSession, EVICTION_QUOTES, pendingEvictions } from '../events/sessionEviction';
@@ -84,9 +84,7 @@ function computeTaskListUpdates({ taskList, players, splitMode, roomCode }) {
     return {};
   }
   const activeId = taskList.activeId;
-  const voting = Object.values(players || {}).filter(
-    (p) => p && p.role !== 'pm' && !p.disconnected,
-  );
+  const voting = revealedBallots(players);
   // Re-estimation replaces the old outcome, including its scoring mode.
   const updates = {
     [`rooms/${roomCode}/meta/taskList/items/${activeId}/score`]: null,
@@ -548,9 +546,24 @@ export function useRoom(roomCode, playerId, playerName, role = 'player', initial
   const castVoteBe = useCallback(value => writeVote('voteBe', value), [writeVote]);
 
   const revealCards = useCallback(async () => {
-    if (!roomCode || !isLeader || revokedRef.current) return;
-    await set(ref(db, `rooms/${roomCode}/meta/phase`), 'revealed');
-  }, [roomCode, isLeader]);
+    if (!roomCode || !isLeader || revokedRef.current) return false;
+    // Close voting and freeze eligibility in one write. Offline seats keep
+    // their identity but cannot bring a discarded vote back after reveal.
+    const { committed } = await runTransaction(ref(db, `rooms/${roomCode}`), room => {
+      const owner = room?.players?.[playerId];
+      if (revokedRef.current || !owner?.isLeader || owner.disconnected || owner.replacedBy
+        || room.meta?.phase !== 'voting' || (room.meta.taskList?.activeId ?? null) !== activeTaskId
+        || !!room.meta.splitMode !== splitMode) return;
+      const players = { ...room.players };
+      for (const [id, player] of Object.entries(players)) {
+        if (player.disconnected || player.replacedBy || player.role === 'pm') {
+          players[id] = { ...player, vote: null, voteFe: null, voteBe: null };
+        }
+      }
+      return { ...room, players, meta: { ...room.meta, phase: 'revealed' } };
+    }, { applyLocally: false });
+    return committed;
+  }, [roomCode, playerId, isLeader, activeTaskId, splitMode]);
 
   const newRound = useCallback(async () => {
     if (!roomCode || !isLeader || revokedRef.current) return;
