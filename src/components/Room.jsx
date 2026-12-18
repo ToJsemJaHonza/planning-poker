@@ -381,7 +381,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
       )}
       <TaskSwitchToast notice={taskSwitchNotice} />
       {!pass.picking && <PhaseBar
-        onPass={canControl && connected && !ceremonyActive && pass.candidates.length
+        onPass={canControl && connected && !ceremonyActive && pass.candidates.size
           ? () => pass.act('open') : null}
         phase={phase} splitMode={splitMode}
         votedCount={votedCount} playerCount={playerCount}

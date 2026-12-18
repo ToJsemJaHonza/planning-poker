@@ -79,8 +79,8 @@ export default function PlayerCard(props) {
       data-player-id={id}
     >
       {/* Voting cards — only for real players, not synthetic leader */}
-      {props.pass && !data.isLeader && !data.disconnected
-        ? <CrownCandidate pass={props.pass} id={id} name={displayName} index={playerIndex} />
+      {props.pass?.candidates.has(id)
+        ? <CrownCandidate pass={props.pass} id={id} name={displayName} index={props.pass.candidates.get(id)} />
         : !isSyntheticLeader && (
         splitMode
           ? <SplitCards data={data} phase={phase} playerIndex={playerIndex} />

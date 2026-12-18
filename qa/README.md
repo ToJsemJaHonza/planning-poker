@@ -316,3 +316,10 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   leaderChangedAt timestamp. A reload must not replay it. Check the center
   hit target of Reveal Cards immediately after choosing a role, plus the
   banner position above the controls on all desktops. Passed in all engines.
+
+- **Repeated transfers after reveal** — With four windows, give Alice the
+  crown, choose PM only, then hand it to Bob as a voting leader. Only Cara
+  can volunteer. Alice's revealed 3 must still count in the median of 13.
+  Her seat becomes an observer on reset. Automatic elections also skip this
+  pending observer role. The grid and animated sprites share one index of
+  candidates, avoiding a roster scan per sprite per frame.

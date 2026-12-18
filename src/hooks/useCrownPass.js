@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { db, ref, runTransaction } from '../firebase';
 import { pendingEvictions } from '../events/sessionEviction';
 import { buildCeremonyPayload, isStalePayload } from '../events/slotMachine';
@@ -10,8 +10,11 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
   const [error, setError] = useState('');
   const [, refresh] = useState(0);
   const event = syncedEvent?.type === 'crownPick' ? syncedEvent : null;
-  const candidates = Object.entries(players).filter(([, p]) => isCandidate(p))
-    .sort((a, b) => a[1].joinedAt - b[1].joinedAt);
+  // Cards and animated figures share eligibility and stagger order.
+  const candidates = useMemo(() => new Map(Object.entries(players)
+    .filter(([, p]) => isCandidate(p))
+    .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
+    .map(([id], index) => [id, index])), [players]);
   const expiresAt = event?.expiresAt;
   const picking = connected && !busy && expiresAt > Date.now()
     && players[event.owner]?.isLeader && !players[event.owner].disconnected;
@@ -99,8 +102,8 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
   const missingTarget = picking && !target && event.target;
   useEffect(() => {
     if (!picking || !canControl) return;
-    if (candidates.length === 0) act('cancel');
+    if (candidates.size === 0) act('cancel');
     else if (missingTarget) act('release', missingTarget);
-  }, [picking, canControl, candidates.length, missingTarget, act]);
+  }, [picking, canControl, candidates.size, missingTarget, act]);
   return { candidates, picking, act, error, canControl, target, level: target ? level : undefined };
 }

@@ -813,3 +813,34 @@ test('the leader announcement shares one lifetime and leaves the controls usable
   await expect(button(bob, '8')).toHaveAttribute('aria-pressed', 'true');
   await expect(banner(bob)).toHaveCount(0, { timeout: 800 });
 });
+
+test('a former PM-only leader keeps the revealed score but cannot be nominated again', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  const cara = await lobby(context, 'Cara');
+  await join(cara, new URL(host.url()).searchParams.get('room'));
+  pages.push(cara);
+  await Promise.all([button(alice, '3').click(), button(bob, '21').click()]);
+  await expect(host.locator('[data-phase-label]')).toHaveText('Voting (2/3)');
+  await button(host, 'Reveal Cards').click();
+  await onAll(pages, page => button(page, 'Close').click());
+  await expect(host.locator('[data-pixel-runner]')).toHaveCount(0);
+  const first = await transfer(pages, host, alice, 'Alice');
+  await button(first, 'PM only').click();
+  const second = await transfer(pages, alice, bob, 'Bob');
+  await button(second, 'Player + PM').click();
+  await pass(bob).click();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-candidate="Cara"]')).toHaveCount(1);
+    await expect(page.locator('[data-candidate]')).toHaveCount(1, { timeout: 1200 });
+  });
+  await expect(nominee(bob, 'Alice')).toHaveCount(0);
+  await bob.keyboard.press('Escape');
+  await onAll(pages, async page => {
+    await button(page, 'Show results').click();
+    await expect(page.getByRole('dialog').locator('strong')).toHaveText('13');
+  });
+  await button(bob.getByRole('dialog'), 'New Round').click();
+  await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)'));
+  await expect(alice.locator('[data-card-picker]')).toHaveCount(0);
+});

@@ -297,7 +297,7 @@ export function rollFlourish(rand = Math.random) {
  */
 export function nonPmCandidatesSorted(players) {
   return Object.entries(players)
-    .filter(([, p]) => p && p.role !== 'pm' && !p.disconnected)
+    .filter(([, p]) => p && p.role !== 'pm' && p.role !== 'pmNext' && !p.disconnected && !p.replacedBy)
     .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
 }
 

@@ -730,6 +730,16 @@ describe('rollFlourish', () => {
 });
 
 describe('nonPmCandidatesSorted', () => {
+  it('excludes former PM-only seats retained for scoring and replaced sessions', () => {
+    const players = {
+      previous: { joinedAt: 1, role: 'pmNext', vote: '3' },
+      stale: { joinedAt: 2, role: 'player', replacedBy: 'active' },
+      active: { joinedAt: 3, role: 'player' },
+    };
+    expect(nonPmCandidatesSorted(players).map(([id]) => id)).toEqual(['active']);
+    expect(buildCeremonyPayload({ players }).winnerId).toBe('active');
+  });
+
   it('excludes PM role players', () => {
     const players = {
       pm: { name: 'PM', role: 'pm', joinedAt: 0 },

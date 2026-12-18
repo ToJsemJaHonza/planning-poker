@@ -18,7 +18,8 @@ export default function CharacterStage({ stage, pass }) {
     <>
       {stage.all().map((character) => (
         <CharacterSprite key={character.id} character={character}
-          volunteer={pass?.candidates.findIndex(([id]) => character.id === 'player-' + id) ?? -1}
+          volunteer={pass && character.id.startsWith('player-')
+            ? pass.candidates.get(character.id.slice('player-'.length)) ?? -1 : -1}
           charged={!!pass?.target && character.id === 'player-' + pass.target} />
       ))}
     </>
