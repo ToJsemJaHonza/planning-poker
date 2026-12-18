@@ -15,9 +15,10 @@ export function CrownCandidate({ pass, id, name, index }) {
     {pass.canControl && <button className="crown-hit" aria-label={'Crown ' + name}
       onClick={() => pass.act('choose', id)}
       onPointerEnter={() => pass.act('hover', id)}
-      onPointerLeave={() => pass.act('hover')}
+      onPointerLeave={() => pass.act('release', id)}
+      onPointerCancel={() => pass.act('release', id)}
       onFocus={() => pass.act('hover', id)}
-      onBlur={() => pass.act('hover')}
+      onBlur={() => pass.act('release', id)}
     />}
   </div>;
 }

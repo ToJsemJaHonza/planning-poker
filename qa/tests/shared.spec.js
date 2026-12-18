@@ -611,3 +611,25 @@ test('a late click for the previous task cannot vote on the next one', async ({ 
   await onAll(pages, page => expect(page.locator('[data-phase-label]')).toHaveText('Voting (1/2)', { timeout: 2000 }));
   await expect(button(alice, '13')).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('fast hover switches and a returning candidate never restore an old charge', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await pass(host).click();
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(2));
+  for (const name of ['Alice', 'Bob', 'Alice', 'Bob']) await nominee(host, name).hover();
+  await onAll(pages, page => expect(page.locator('[data-charged]')).toHaveAttribute('data-candidate', 'Bob'));
+  await expect(bob.locator('[data-power-level]')).toHaveAttribute('data-power-level', '2');
+  await bob.goBack();
+  await onAll([host, alice], page => expect(page.locator('[data-candidate]')).toHaveCount(1));
+  await host.mouse.move(10, 10);
+  await bob.goForward();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-candidate]')).toHaveCount(2);
+    await expect(page.locator('[data-charged], .charging, [data-chosen]')).toHaveCount(0, { timeout: 1700 });
+  });
+  await nominee(host, 'Alice').hover();
+  await expect(alice.locator('[data-chosen]')).toBeVisible();
+  await host.keyboard.press('Escape');
+  await onAll(pages, page => expect(page.locator('[data-chosen], .charging')).toHaveCount(0));
+});

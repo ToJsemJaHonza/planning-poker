@@ -275,3 +275,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   inactive rows took on the text color as a border. Keep the existing
   three-pixel gold and neutral borders on every transition. Checked both
   computed colors and all three windows' active tasks in each engine.
+
+- **Interrupted charge** — Hover rapidly between two candidates, leave
+  from the charged seat, move the pointer away and return with Forward.
+  Removing the hovered button can skip pointerleave. Clear the stored
+  target when it disconnects and bind release events to that candidate.
+  Three-window tests verified a clean return, fresh hover and cancellation.

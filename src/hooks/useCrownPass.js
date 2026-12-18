@@ -71,9 +71,13 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
             delete meta.syncedEvent;
           }
           if (action === 'hover') {
-            if (id && !isCandidate(room.players[id])) return;
-            if ((current.target || null) === (id || null)) return;
-            meta.syncedEvent = { ...current, target: id || null, chargeAt: id ? now : null };
+            if (current.expiresAt <= now || !isCandidate(room.players[id]) || current.target === id) return;
+            meta.syncedEvent = { ...current, target: id, chargeAt: now };
+          }
+          if (action === 'release') {
+            // An old focus or pointer exit must not cancel a newer target.
+            if (!current.target || current.target !== id) return;
+            meta.syncedEvent = { ...current, target: null, chargeAt: null };
           }
         }
         return { ...room, meta };
@@ -90,8 +94,13 @@ export function useCrownPass({ roomCode, playerId, players, syncedEvent, connect
     const timer = setTimeout(() => refresh(n => n + 1), Math.max(0, expiresAt - Date.now() + 10));
     return () => clearTimeout(timer);
   }, [expiresAt]);
+  // Removing a candidate from the DOM does not fire pointerleave. Clear
+  // their charge in storage before the same seat can return.
+  const missingTarget = picking && !target && event.target;
   useEffect(() => {
-    if (picking && canControl && candidates.length === 0) act('cancel');
-  }, [picking, canControl, candidates.length, act]);
+    if (!picking || !canControl) return;
+    if (candidates.length === 0) act('cancel');
+    else if (missingTarget) act('release', missingTarget);
+  }, [picking, canControl, candidates.length, missingTarget, act]);
   return { candidates, picking, act, error, canControl, target, level: target ? level : undefined };
 }
