@@ -658,3 +658,34 @@ test('continuous desktop resizing keeps players moving toward their seats', asyn
     await expect.poll(async () => Math.abs(await x(sprite) - await x(slot))).toBeLessThan(1);
   });
 });
+
+test('the reopen button never flashes over a card flip or a new round', async ({ context }) => {
+  const pages = await desktop(context);
+  const [host, alice, bob] = pages;
+  await Promise.all([button(alice, '5').click(), button(bob, '8').click()]);
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-phase-label]')).toHaveText('Voting (2/2)');
+    await page.evaluate(() => {
+      window.reopenFlashes = 0;
+      const observer = new MutationObserver(records => {
+        for (const record of records) for (const el of record.addedNodes) {
+          if (el.matches?.('.results-open')) window.reopenFlashes++;
+        }
+      });
+      observer.observe(document.querySelector('[data-room]'), { childList: true, subtree: true });
+    });
+  });
+  await button(host, 'Reveal Cards').click();
+  await onAll(pages, async page => {
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await page.evaluate(() => window.reopenFlashes)).toBe(0);
+    await button(page, 'Close').click();
+    await button(page, 'Show results').click();
+    await expect(page.getByRole('dialog').locator('strong')).toHaveText('8');
+  });
+  await button(host.getByRole('dialog'), 'New Round').click();
+  await onAll(pages, async page => {
+    await expect(page.locator('[data-phase-label]')).toHaveText('Voting (0/2)');
+    expect(await page.evaluate(() => window.reopenFlashes)).toBe(1);
+  });
+});

@@ -232,18 +232,20 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
   }, [canControl, phase, playerSnapshot, playerCount, splitMode]);
 
   // --- Local UI state ---
-  const [showResult, setShowResult] = useState(false);
+  // Only an explicit dismissal offers a way back into results. Waiting for
+  // the flip to finish must not paint a clickable button over the board.
+  const [resultView, setResultView] = useState('pending');
   const motionMode = useMotionMode();
   const revealDelayRef = useRef(0);
   revealDelayRef.current = resultDelay(playerCount, splitMode, motionMode);
 
   useEffect(() => {
-    setShowResult(false);
+    setResultView('pending');
     if (phase !== 'revealed') return;
-    const timer = setTimeout(() => setShowResult(true), revealDelayRef.current);
+    const timer = setTimeout(() => setResultView('open'), revealDelayRef.current);
     return () => clearTimeout(timer);
   }, [phase, taskList?.activeId, roomCode]);
-  const closeResult = useCallback(() => setShowResult(false), []);
+  const closeResult = useCallback(() => setResultView('dismissed'), []);
 
   const handleReveal = async () => {
     await revealCards();
@@ -252,9 +254,15 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
     }
   };
 
-  const handleNewRound = () => {
-    setShowResult(false);
-    newRound();
+  const startingRound = useRef(false);
+  const handleNewRound = async () => {
+    if (startingRound.current) return;
+    startingRound.current = true;
+    try {
+      await newRound();
+    } finally {
+      startingRound.current = false;
+    }
   };
 
   // OKTA easter egg — extracted to its own hook so Room.jsx stays
@@ -383,7 +391,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
       {pass.picking && <CrownPass pass={pass} canControl={canControl} />}
       {canControl && effectiveRole === 'choosing' && <LeaderChoice pass={pass} revealed={phase === 'revealed'} />}
       {pass.error && <p className="pass-error" role="alert">{pass.error}</p>}
-      {phase === 'revealed' && !showResult && <button className="results-open" onClick={() => setShowResult(true)}>Show results</button>}
+      {phase === 'revealed' && resultView === 'dismissed' && <button className="results-open" onClick={() => setResultView('open')}>Show results</button>}
 
       <div className={shame.isHoldout && shame.stage >= 4 ? 'screen-shake' : ''}>
         <PlayerList
@@ -442,7 +450,7 @@ export default function Room({ roomCode, playerId, playerName, role = 'player', 
         phaseState={slotMachinePhaseState}
       />
 
-      {showResult && phase === 'revealed' && !pass.picking && !pmRoulette?.manual && effectiveRole !== 'choosing' && (() => {
+      {resultView === 'open' && phase === 'revealed' && !pass.picking && !pmRoulette?.manual && effectiveRole !== 'choosing' && (() => {
         const active = taskList?.activeId ? taskList.items?.[taskList.activeId] : null;
         return (
           <ResultModal

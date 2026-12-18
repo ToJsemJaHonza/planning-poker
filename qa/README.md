@@ -287,3 +287,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   rendered position without restarting the gait. Drive twelve desktop size
   changes in three windows, check progress during the drag and alignment
   afterward. Passed in all engines.
+
+- **Result timing** — Only display Show results after an explicit close.
+  Observe DOM insertions from reveal through reopening and New Round.
+  Each of three viewers should see exactly one insertion, with none during
+  the flip or reset. Keep the dialog until reset completes and ignore
+  overlapping round starts. Passed in all engines including split scoring.
