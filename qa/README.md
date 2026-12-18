@@ -122,7 +122,9 @@ against an isolated worktree without reusing another branch's local server.
 
 ## Multi-window regression checks
 
-Run `npm run test:browser -- qa/tests/shared.spec.js`. Each scenario runs
+Run `npm run test:browser -- qa/tests/shared.spec.js`. For a quick check,
+use `npx playwright test qa/tests/shared.spec.js --project chromium -g "crowded|late click|fast hover"`.
+Each scenario runs
 concurrent Playwright pages on one origin using `?app&shared`. IndexedDB
 transactions serialize fixture writes across browser processes. BroadcastChannel
 notifies peers after commit. Only the name and device preferences are
