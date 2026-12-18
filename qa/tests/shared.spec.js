@@ -521,8 +521,14 @@ test('crowded rooms keep the last row selectable and update only the charged pos
   const [host] = pages;
   await pass(host).click();
   const pick = nominee(host, 'Guest21');
-  await pick.scrollIntoViewIfNeeded();
+  await onAll(pages, page => expect(page.locator('[data-candidate]')).toHaveCount(24));
+  await onAll(pages, page => page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)));
   await onAll(pages, page => expect(page.locator('[data-character-sprite="player"][data-motion="idle"]')).toHaveCount(24));
+  await onAll(pages, page => expect.poll(() => page.evaluate(() => {
+    const bottom = Math.max(...Array.from(document.querySelectorAll('[data-player-tag]'),
+      tag => tag.getBoundingClientRect().bottom));
+    return document.querySelector('[data-character-id="pm"]').getBoundingClientRect().top - bottom;
+  }), { timeout: 1500 }).toBeGreaterThanOrEqual(8));
   const pixels = (page, id) => page.locator('[data-character-id="player-seat' + id + '"] [data-pixel-gait] > div > div')
     .evaluate(node => node.style.boxShadow);
   const idle = await pixels(host, 21);

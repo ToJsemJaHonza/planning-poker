@@ -257,3 +257,9 @@ afterward and exercising the adjacent interaction. Keep the existing pixel art.
   This counts React calls, not GPU paints. Confirm that the last row still
   charges on hover, neighbors retain their pose and moving to the footer
   restores the idle sprite. All three engines passed.
+
+- **Last row clearance** — A manager's status bar previously left the
+  PM walking over the bottom row of names. Include the bar in the bottom
+  reserve for managers with controls. Scroll to the bottom during selection
+  and check at least 8 px between tags and PM in all three windows. Verified
+  with 24 seats in Chromium, Firefox and WebKit.

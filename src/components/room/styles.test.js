@@ -18,9 +18,12 @@ describe('computeRoomPaddingBottom', () => {
     ).toBe('380px');
   });
 
-  it('returns 80px for PM (no picker visible)', () => {
+  it('leaves room for the manager status bar and PM walk above it', () => {
     expect(
       computeRoomPaddingBottom({ hasEntrance: false, isPM: true, canControl: true, splitMode: false }),
+    ).toBe('120px');
+    expect(
+      computeRoomPaddingBottom({ hasEntrance: false, isPM: true, canControl: false, splitMode: false }),
     ).toBe('80px');
   });
 
